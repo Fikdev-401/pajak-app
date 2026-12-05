@@ -1,0 +1,174 @@
+generator client {
+  provider = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-1.1.x"]
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  Int      @id @default(autoincrement())
+  email               String   @unique
+  name                String?
+  passwordHash        String?
+  googleId            String?  @unique
+  avatarUrl           String?
+  phone               String?
+  role                String   @default("CUSTOMER")
+  status              String   @default("ACTIVE")
+  isVerified          Boolean  @default(true)
+  verificationToken   String?
+  resetPasswordToken  String?  @unique
+  resetPasswordExpires DateTime?
+  notificationUpdates Boolean  @default(true)
+  notificationOrders  Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  orders Order[]
+  wilayah UserWilayah[]
+  pestaDimiliki Pesta[] @relation("PemilikPesta")
+}
+
+/// Penugasan kecamatan untuk role OPD (bisa lebih dari satu).
+model UserWilayah {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  kecamatan String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kecamatan])
+  @@index([kecamatan])
+  @@map("user_wilayah")
+}
+
+model TarifPajak {
+  id         Int      @id @default(autoincrement())
+  jenisHewan String   @unique @map("jenis_hewan")
+  nominal    Int
+  updatedBy  Int?     @map("updated_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("tarif_pajak")
+}
+
+model Pesta {
+  id             Int         @id @default(autoincrement())
+  namaPesta      String      @map("nama_pesta")
+  tanggalAcara   DateTime    @map("tanggal_acara")
+  namaPemilik    String      @map("nama_pemilik")
+  nik            String
+  alamat         String
+  noHp           String      @map("no_hp")
+  kecamatan      String
+  lembang        String
+  noSuratIzin    String      @unique @map("no_surat_izin")
+  ditujukanUntuk String?     @map("ditujukan_untuk")
+  catatan        String?     @db.Text
+  pemilikUserId  Int?        @map("pemilik_user_id")
+  createdBy      Int?        @map("created_by")
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+  transaksi      Transaksi[]
+  pemilik        User?       @relation("PemilikPesta", fields: [pemilikUserId], references: [id])
+
+  @@index([tanggalAcara])
+  @@index([pemilikUserId])
+  @@map("pesta")
+}
+
+model Transaksi {
+  id         Int       @id @default(autoincrement())
+  kodeStruk  String    @unique @map("kode_struk")
+  pestaId    Int       @map("pesta_id")
+  petugasId  Int       @map("petugas_id")
+  jenisHewan String    @map("jenis_hewan")
+  nominal    Int
+  metode     String
+  status     String    @default("PENDING")
+  gatewayRef String?   @map("gateway_ref")
+  paidAt     DateTime? @map("paid_at")
+  voidReason String?   @map("void_reason")
+  voidBy     Int?      @map("void_by")
+  voidAt     DateTime? @map("void_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  pesta Pesta @relation(fields: [pestaId], references: [id])
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([gatewayRef])
+  @@map("transaksi")
+}
+
+model Petua {
+  id               Int      @id @default(autoincrement())
+  namaPesta        String   @map("nama_pesta")
+  tanggalAcara     DateTime @map("tanggal_acara")
+  jenis            String
+  nominal          Int?
+  jenisHewan       String?  @map("jenis_hewan")
+  jumlahHewan      Int?     @map("jumlah_hewan")
+  namaPemberi      String   @map("nama_pemberi")
+  ditujukanKepada  String   @map("ditujukan_kepada")
+  catatan          String?  @db.Text
+  createdBy        Int      @map("created_by")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@index([tanggalAcara])
+  @@map("petua")
+}
+
+model Payment {
+  id              Int       @id @default(autoincrement())
+  externalOrderId String    @unique @map("external_order_id")
+  provider        String    @default("QRISGATE")
+  transactionId   String?   @map("transaction_id")
+  referenceType   String    @default("ORDER") @map("reference_type")
+  referenceId     Int?      @map("reference_id")
+  baseAmount      Int       @map("base_amount")
+  uniqueCode      Int?      @map("unique_code")
+  totalAmount     Int?      @map("total_amount")
+  status          String    @default("PENDING")
+  paymentMethod   String?   @map("payment_method")
+  qrString        String?   @db.Text @map("qr_string")
+  checkoutUrl     String?   @db.Text @map("checkout_url")
+  expiresAt       DateTime? @map("expires_at")
+  paidAt          DateTime? @map("paid_at")
+  lastError       String?   @db.Text @map("last_error")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@index([referenceType, referenceId])
+  @@index([status])
+  @@map("payments")
+}
+
+model WebhookEvent {
+  id         Int      @id @default(autoincrement())
+  deliveryId String   @unique @map("delivery_id")
+  event      String
+  payload    Json
+  receivedAt DateTime @default(now()) @map("received_at")
+
+  @@map("webhook_events")
+}
+
+model Order {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  totalAmount   Decimal  @default(0) @db.Decimal(12, 2)
+  paymentStatus String   @default("PENDING")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}

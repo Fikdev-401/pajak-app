@@ -1,6 +1,8 @@
 const STAFF_ROLES = new Set(['ADMIN', 'SUPER_ADMIN', 'PEMUNGUT']);
 const REPORT_ROLES = new Set([...STAFF_ROLES, 'PIMPINAN', 'OPD']);
-const READ_ONLY_ROLES = new Set(['PIMPINAN', 'OPD', 'PEMILIK_PESTA']);
+// USER (warga/pemilik pesta) tetap boleh mencatat Petua'; yang dilarang
+// menulis adalah role pengawasan seperti Pimpinan dan OPD.
+const READ_ONLY_ROLES = new Set(['PIMPINAN', 'OPD']);
 
 const staffProtect = (req, res, next) => {
     if (req.user && STAFF_ROLES.has(String(req.user.role).toUpperCase())) {

@@ -13,8 +13,14 @@ class PestaModel {
     this.ditujukanUntuk,
     this.catatan,
     this.jumlahTransaksi = 0,
+    this.serverId,
+    this.pemilikUserId,
+    this.pemilikEmail,
+    this.pemilikNama,
   });
 
+  /// ID di server. Null jika pesta masih dibuat offline dan belum tersinkron.
+  final int? serverId;
   final int id;
   final String namaPesta;
   final DateTime? tanggalAcara;
@@ -29,10 +35,28 @@ class PestaModel {
   final String? catatan;
   final int jumlahTransaksi;
 
+  /// Akun warga yang ditautkan sebagai pemilik pesta (bila ada).
+  final int? pemilikUserId;
+  final String? pemilikEmail;
+  final String? pemilikNama;
+
   factory PestaModel.fromJson(Map<String, dynamic> json) {
     final count = json['_count'];
+    final pemilik = json['pemilik'];
+    final pemilikMap = pemilik is Map
+        ? Map<String, dynamic>.from(pemilik)
+        : null;
     return PestaModel(
       id: _asInt(json['id']) ?? 0,
+      serverId: json.containsKey('serverId')
+          ? _asInt(json['serverId'])
+          : _asInt(json['id']),
+      pemilikUserId:
+          _asInt(json['pemilikUserId']) ?? _asInt(pemilikMap?['id']),
+      pemilikEmail:
+          _asString(pemilikMap?['email']) ?? _asString(json['pemilikEmail']),
+      pemilikNama:
+          _asString(pemilikMap?['name']) ?? _asString(json['pemilikNama']),
       namaPesta: json['namaPesta'] as String? ?? '',
       tanggalAcara: DateTime.tryParse(json['tanggalAcara']?.toString() ?? ''),
       namaPemilik: json['namaPemilik'] as String? ?? '',
@@ -53,4 +77,9 @@ int? _asInt(dynamic value) {
   if (value is int) return value;
   if (value is num) return value.toInt();
   return int.tryParse(value?.toString() ?? '');
+}
+
+String? _asString(dynamic value) {
+  final text = value?.toString().trim();
+  return text == null || text.isEmpty ? null : text;
 }

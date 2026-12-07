@@ -6,15 +6,21 @@ Dokumen ini memetakan alur nyata di aplikasi (Flutter + API saat ini), bukan han
 
 | Role | Status di kode | Tampilan utama |
 |---|---|---|
-| `CUSTOMER` | Berjalan | Beranda, Pesta (baca), Petua', Profil |
+| `USER` | Berjalan | Beranda, Pesta miliknya, Petua', Profil |
 | `PEMUNGUT` | Berjalan | + Transaksi, buat pesta/transaksi, laporan |
 | `ADMIN` | Berjalan | + Tarif, void transaksi, kelola pengguna |
 | `SUPER_ADMIN` | Berjalan (sama dengan ADMIN) | Sama dengan Admin |
 | `PIMPINAN` | Berjalan (read-only) | Dashboard metrik + Laporan, tanpa aksi tulis |
 | `OPD` | Berjalan (read-only per kecamatan) | Pesta/transaksi/laporan sesuai wilayah tugas |
-| `PEMILIK_PESTA` | Berjalan (read-only per pesta) | Hanya pesta, transaksi, dan Petua' miliknya |
 
-Semua akun baru hasil registrasi mendapat role `CUSTOMER`. Peran hanya bisa diubah oleh Admin/Super Admin lewat menu **Pengguna**.
+Semua akun baru hasil registrasi mendapat role `USER`. `USER` adalah warga
+sekaligus calon pemilik pesta: kepemilikan ditentukan oleh
+`pesta.pemilik_user_id`, bukan oleh role terpisah. Petugas menautkan akun warga
+saat membuat pesta lewat kolom **Email akun pemilik**.
+
+Catatan migrasi: role lama `CUSTOMER` dan `PEMILIK_PESTA` otomatis diubah
+menjadi `USER` oleh migrasi database, dan aplikasi tetap membacanya sebagai
+`USER` selama masa transisi.
 
 ## 2. Alur masuk (semua role)
 
@@ -33,24 +39,25 @@ flowchart TD
     C --> G[Lupa password]
     G --> G1[Email reset] --> G2[Buka tautan] --> G3[Password baru] --> C
     C --> H[Daftar akun]
-    H --> H1[Role default CUSTOMER] --> H2[Verifikasi email] --> C
+    H --> H1[Role default USER] --> H2[Verifikasi email] --> C
 ```
 
 Profil tersedia untuk semua role: ubah nama/telepon/avatar, ganti email, ganti password, atur notifikasi, dan logout.
 
-## 3. CUSTOMER (akun umum / belum di-assign)
+## 3. USER (warga / pemilik pesta)
 
-Tujuan: melihat data dan mencatat Petua'. Tidak ada akses transaksi dalam navigasi.
+Tujuan: melihat pesta miliknya, memantau transaksi pajaknya, dan mencatat
+Petua'. Tidak ada akses membuat pesta/transaksi dalam navigasi.
 
 ```mermaid
 flowchart TD
-    A[Beranda] --> B[Ringkasan: metrik '-' + transaksi terbaru]
-    A --> C[Pesta]
-    C --> C1[Cari nama pesta / pemilik / surat izin]
+    A[Beranda] --> B[Ringkasan hari ini dari transaksi pesta miliknya]
+    A --> C[Pesta saya]
+    C --> C1[Hanya pesta yang pemilikUserId-nya dia]
     C1 --> C2[Detail pesta: pemilik, NIK, alamat, HP, wilayah, surat izin]
     C2 --> C3[Buat transaksi? tidak ada tombol]
     A --> D[Petua']
-    D --> D1[Lihat daftar petua]
+    D --> D1[Lihat petua untuk pestanya + petua yang ia catat]
     D --> D2[Tambah petua UANG atau HEWAN]
     D2 --> D3[Simpan] --> D1
     A --> E[Verifikasi struk]
@@ -59,7 +66,9 @@ flowchart TD
     A --> F[Profil]
 ```
 
-Catatan implementasi: Customer masih dapat melihat seluruh daftar pesta dan transaksi terbaru (belum difilter kepemilikan/wilayah).
+Catatan implementasi: daftar pesta, transaksi, dan petua sudah difilter ke
+kepemilikan akun. Petua yang dicatat sendiri tetap terlihat walaupun pestanya
+belum ditautkan.
 
 ## 4. PEMUNGUT (petugas lapangan)
 
@@ -214,28 +223,37 @@ Pembatasan yang diterapkan:
 - OPD tanpa wilayah tidak melihat data apa pun.
 - Filter Petua' memakai nama pesta yang boleh dilihat karena Petua' belum punya relasi `pestaId`.
 
-## 9. PEMILIK_PESTA
+## 9. Penautan USER ke pesta
 
-Read-only untuk pesta yang ditautkan ke akunnya. Penautan dilakukan saat petugas membuat pesta dengan mengisi **Email akun pemilik** (`pesta.pemilik_user_id`). Akun harus sudah ber-role `PEMILIK_PESTA`.
+Warga cukup mendaftar seperti biasa (role `USER`), tanpa perlu diubah role-nya
+oleh Admin. Saat petugas membuat pesta, isi **Email akun pemilik** dengan email
+akun warga tersebut. Backend menyimpan `pesta.pemilik_user_id` dan akun
+langsung dapat melihat pesta itu.
 
 ```mermaid
 flowchart TD
-    A[Login pemilik] --> B[Dashboard]
-    B --> B1[Transaksi terbaru hanya pesta miliknya]
-    B --> C[Pesta saya]
-    C --> D[Detail pesta + surat izin]
-    D --> E[Tidak ada tombol buat transaksi]
-    B --> F[Petua' milik pesta]
-    F --> G[Lihat saja, tanpa tombol tambah]
-    E --> H[Tanpa tombol bayar/void/ubah tarif]
+    A[Warga daftar akun] --> B[Role USER]
+    B --> C[Petugas buat pesta]
+    C --> D[Isi Email akun pemilik]
+    D --> E[Simpan pesta: pemilik_user_id terisi]
+    E --> F[Warga login]
+    F --> G[Dashboard: transaksi pesta miliknya]
+    G --> H[Pesta saya: detail + surat izin]
+    H --> I[Tidak ada tombol buat transaksi]
+    G --> J[Petua' untuk pestanya]
 ```
 
 Pembatasan yang diterapkan:
 
 - `GET /api/pesta`, `/transaksi`, dan `/petua` difilter ke pesta dengan `pemilikUserId` miliknya.
 - Detail pesta/transaksi milik orang lain dijawab `404`.
-- Tidak bisa membuat pesta/transaksi/Petua', void, atau ubah tarif.
-- Pesta lama harus ditautkan ulang (buat ulang lewat form atau set `pemilik_user_id` di database).
+- Tidak bisa membuat pesta/transaksi, void, atau ubah tarif.
+- `USER` boleh mencatat Petua' (petugas lapangan tetap bisa mencatat atas nama warga).
+- Pesta lama yang belum punya `pemilik_user_id` bisa ditautkan lewat detail
+  pesta → **Tautkan pemilik pesta** (khusus petugas/admin). Email dikosongkan
+  untuk melepas tautan.
+- Penautan/pelepasan pemilik memerlukan koneksi internet dan pesta sudah
+  tersinkron ke server.
 
 ## 10. Publik (tanpa login)
 
@@ -283,7 +301,7 @@ Setelah jam benar, kirim ulang event dari dashboard QRISGate. Signature memakai 
 | Pimpinan sudah read-only, OPD & Pemilik sudah difilter | Sisa risiko ada pada kualitas data penugasan |
 | Filter Petua' OPD/Pemilik memakai nama pesta | Nama pesta kembar bisa membuat data tidak akurat |
 | Pesta lama belum punya `pemilik_user_id` | Pemilik tidak melihat pesta lama sampai ditautkan ulang |
-| Role CUSTOMER masih melihat semua pesta/transaksi | Kebocoran NIK/alamat untuk akun umum |
+| Semua role non-staf sudah dibatasi ke data miliknya/wilayahnya | Kebocoran NIK/alamat antar akun warga sudah ditutup |
 | Belum ada UI penautan pemilik untuk pesta lama | Harus lewat form baru atau database |
 | Ubah tarif masih bisa dilakukan Admin | Spesifikasi menyebut hanya Super Admin |
 | Belum ada UI verifikasi manual pembayaran non-tunai | `MISMATCH` hanya bisa ditangani lewat database |

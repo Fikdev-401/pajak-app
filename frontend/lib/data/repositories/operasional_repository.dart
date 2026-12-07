@@ -66,7 +66,7 @@ class OperasionalRepository {
     required String namaPesta,
     required DateTime tanggalAcara,
     required String namaPemilik,
-    required String nik,
+    String nik = '',
     required String alamat,
     required String noHp,
     required String kecamatan,
@@ -131,6 +131,7 @@ class OperasionalRepository {
       'no_surat_izin': noSuratIzin.trim(),
       'ditujukan_untuk': _nullable(ditujukanUntuk),
       'catatan': _nullable(catatan),
+      'pemilik_email': _nullable(pemilikEmail),
       'created_at': AppDatabase.nowIso(),
       'dirty': 1,
     });
@@ -151,6 +152,42 @@ class OperasionalRepository {
       );
     }
     return created;
+  }
+
+  /// Menautkan pesta ke akun warga (role USER), atau melepas tautan bila
+  /// [email] kosong. Perlu koneksi karena mengubah data di server.
+  Future<PestaModel> tautkanPemilikPesta({
+    required PestaModel pesta,
+    String? email,
+  }) async {
+    final serverId = pesta.serverId;
+    if (serverId == null) {
+      throw ApiException(
+        message:
+            'Pesta belum tersinkron ke server. Sambungkan internet lalu coba lagi.',
+      );
+    }
+    if (!await hasNetworkConnection()) {
+      throw ApiException(
+        message: 'Menautkan pemilik memerlukan koneksi internet.',
+      );
+    }
+
+    final response = await _api.putJson(
+      '/pesta/$serverId/pemilik',
+      body: {'pemilikEmail': email?.trim() ?? ''},
+    );
+    await _db.upsertPestaFromJson(_dataMap(response), force: true);
+
+    final updated =
+        await _pestaByLocalId(pesta.id) ?? await _pestaByServerId(serverId);
+    if (updated == null) {
+      throw ApiException(
+        message: 'Pemilik tersimpan tetapi data pesta gagal dibaca ulang.',
+        statusCode: 500,
+      );
+    }
+    return updated;
   }
 
   // ---------------------------------------------------------------------------
@@ -536,7 +573,7 @@ class OperasionalRepository {
     await _sync?.ensureFresh();
     final db = await _db.database;
     final rows = await db.query('tarif_pajak', orderBy: 'jenis_hewan ASC');
-    return rows.map(TarifModel.fromJson).toList();
+    return rows.map(_tarifJson).map(TarifModel.fromJson).toList();
   }
 
   Future<void> saveTarif(String jenisHewan, int nominal) async {
@@ -580,7 +617,7 @@ class OperasionalRepository {
       'petua',
       orderBy: 'tanggal_acara DESC, id DESC',
     );
-    return rows.map(PetuaModel.fromJson).toList();
+    return rows.map(_petuaJson).map(PetuaModel.fromJson).toList();
   }
 
   Future<PetuaModel> createPetua({
@@ -651,7 +688,7 @@ class OperasionalRepository {
       whereArgs: [id],
       limit: 1,
     );
-    return PetuaModel.fromJson(rows.first);
+    return PetuaModel.fromJson(_petuaJson(rows.first));
   }
 
   // ---------------------------------------------------------------------------
@@ -911,12 +948,35 @@ class OperasionalRepository {
       limit: 1,
     );
     if (rows.isEmpty) return null;
-    return PetuaModel.fromJson(rows.first);
+    return PetuaModel.fromJson(_petuaJson(rows.first));
+  }
+
+  Map<String, dynamic> _petuaJson(Map<String, Object?> row) {
+    return {
+      'id': row['id'],
+      'namaPesta': row['nama_pesta'],
+      'tanggalAcara': row['tanggal_acara'],
+      'jenis': row['jenis'],
+      'nominal': row['nominal'],
+      'jenisHewan': row['jenis_hewan'],
+      'jumlahHewan': row['jumlah_hewan'],
+      'namaPemberi': row['nama_pemberi'],
+      'ditujukanKepada': row['ditujukan_kepada'],
+      'catatan': row['catatan'],
+    };
+  }
+
+  Map<String, dynamic> _tarifJson(Map<String, Object?> row) {
+    return {'jenisHewan': row['jenis_hewan'], 'nominal': row['nominal']};
   }
 
   Map<String, dynamic> _pestaJson(Map<String, Object?> row) {
     return {
       'id': row['id'],
+      'serverId': row['server_id'],
+      'pemilikUserId': row['pemilik_user_id'],
+      'pemilikEmail': row['pemilik_email'],
+      'pemilikNama': row['pemilik_nama'],
       'namaPesta': row['nama_pesta'],
       'tanggalAcara': row['tanggal_acara'],
       'namaPemilik': row['nama_pemilik'],
@@ -959,7 +1019,7 @@ class OperasionalRepository {
       'pembayaran',
       where: 'transaksi_id = ?',
       whereArgs: [row['id']],
-      orderBy: 'id DESC',
+      orderBy: 'created_at DESC',
       limit: 1,
     );
 

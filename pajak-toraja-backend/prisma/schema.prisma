@@ -16,7 +16,7 @@ model User {
   googleId            String?  @unique
   avatarUrl           String?
   phone               String?
-  role                String   @default("CUSTOMER")
+  role                String   @default("USER")
   status              String   @default("ACTIVE")
   isVerified          Boolean  @default(true)
   verificationToken   String?
@@ -63,7 +63,7 @@ model Pesta {
   namaPesta      String      @map("nama_pesta")
   tanggalAcara   DateTime    @map("tanggal_acara")
   namaPemilik    String      @map("nama_pemilik")
-  nik            String
+  nik            String?
   alamat         String
   noHp           String      @map("no_hp")
   kecamatan      String

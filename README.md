@@ -24,9 +24,11 @@ Semua endpoint berada di bawah prefix `/api` (lihat `pajak-toraja-backend/routes
 | PUT | `/api/users/password` | Bearer | `AuthController.updatePassword` | `ChangePasswordPage` |
 | GET | `/api/admin/users` | Bearer + role ADMIN | `AuthController.getAllUsers` | `AdminUsersPage` (`AdminUsersRequested`) |
 | PUT | `/api/admin/users/:id/role` | Bearer + role ADMIN | `AuthController.updateRole` | menu peran di `AdminUsersPage` |
+| PUT | `/api/pesta/:id/pemilik` | Bearer + petugas/admin | `routes/operasional.js` | detail pesta → **Tautkan pemilik pesta** |
 
-Catatan: role yang valid untuk `PUT /api/admin/users/:id/role` adalah `CUSTOMER`,
-`ADMIN`, `SUPER_ADMIN`, `PIMPINAN`, `OPD`, `PEMUNGUT`, `PEMILIK_PESTA`.
+Catatan: role yang valid untuk `PUT /api/admin/users/:id/role` adalah `USER`,
+`ADMIN`, `SUPER_ADMIN`, `PIMPINAN`, `OPD`, `PEMUNGUT`. Role lama `CUSTOMER`
+dan `PEMILIK_PESTA` otomatis dipetakan ke `USER`.
 
 ## Mode offline-first (SQLite + outbox)
 
@@ -93,7 +95,7 @@ npm start
 Akun hasil seed:
 
 - `admin@pajaktoraja.local` / `password123` (role ADMIN)
-- `user@pajaktoraja.local` / `password123` (role CUSTOMER)
+- `user@pajaktoraja.local` / `password123` (role USER)
 
 ### Yang dirapikan saat setup
 
@@ -135,18 +137,33 @@ cd frontend
 flutter pub get
 ```
 
-Base URL default:
+Base URL diatur di `frontend/.env` (salin dari `.env.example` bila belum ada):
+
+```bash
+cd frontend
+cp .env.example .env
+```
+
+```dotenv
+# Umum (desktop / iOS / produksi)
+API_BASE_URL=http://localhost:3001/api
+# Khusus Android (emulator memakai 10.0.2.2)
+API_BASE_URL_ANDROID=http://10.0.2.2:3001/api
+GOOGLE_CLIENT_ID=
+```
+
+Nilai `API_BASE_URL_ANDROID`, `API_BASE_URL_IOS`, dan `API_BASE_URL_DESKTOP` (opsional)
+menimpa `API_BASE_URL` untuk platform terkait. Untuk HP fisik, isi
+`API_BASE_URL_ANDROID` dengan IP LAN mesin backend, mis. `http://192.168.1.10:3001/api`.
+
+Nilai default bila `.env` kosong:
 
 - Android emulator: `http://10.0.2.2:3001/api`
 - iOS simulator / desktop: `http://localhost:3001/api`
 
-Untuk perangkat fisik atau URL lain, override saat run:
-
-```bash
-flutter run \
-  --dart-define=API_BASE_URL=http://192.168.1.10:3001/api \
-  --dart-define=GOOGLE_CLIENT_ID=xxxx.apps.googleusercontent.com
-```
+Setelah mengubah `.env`, jalankan ulang (`flutter run`) atau rebuild APK agar nilai baru
+terpakai. `--dart-define=API_BASE_URL=...` tetap didukung dan menimpa nilai `.env` bila
+diperlukan.
 
 `GOOGLE_CLIENT_ID` harus sama dengan `GOOGLE_CLIENT_ID` di `.env` backend (OAuth client
 tipe *Web application*). Tanpa nilai ini tombol login Google akan menampilkan pesan

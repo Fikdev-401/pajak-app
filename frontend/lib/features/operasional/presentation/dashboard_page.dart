@@ -30,6 +30,7 @@ class _DashboardPageState extends State<DashboardPage> {
   bool _loading = true;
   String? _error;
   LaporanModel? _laporan;
+  List<TransaksiModel> _transaksi = const [];
   List<TransaksiModel> _recent = const [];
 
   @override
@@ -57,20 +58,47 @@ class _DashboardPageState extends State<DashboardPage> {
         repository.getTransaksi(),
       ]);
       if (!mounted) return;
+      final transaksi = results[1] as List<TransaksiModel>;
       setState(() {
         _laporan = results[0] as LaporanModel?;
-        _recent = (results[1] as List<TransaksiModel>).take(5).toList();
+        _transaksi = transaksi;
+        _recent = transaksi.take(5).toList();
         _loading = false;
       });
-    } catch (error) {
+    } catch (error, stack) {
       if (!mounted) return;
+      debugPrint('Dashboard gagal dimuat: $error\n$stack');
       setState(() {
         _error = error is ApiException
             ? error.message
-            : 'Gagal memuat dashboard.';
+            : 'Gagal memuat dashboard.\n\n$error';
         _loading = false;
       });
     }
+  }
+
+  /// USER tidak punya akses ke endpoint laporan, jadi ringkasan dihitung
+  /// dari transaksi pesta miliknya yang sudah ada di cache.
+  LaporanModel _laporanPribadi() {
+    final now = DateTime.now();
+    bool hariIni(DateTime? value) {
+      final local = value?.toLocal();
+      return local != null &&
+          local.year == now.year &&
+          local.month == now.month &&
+          local.day == now.day;
+    }
+
+    final items = _transaksi.where((item) => hariIni(item.createdAt)).toList();
+    final lunas = items.where((item) => item.isLunas);
+    return LaporanModel(
+      totalNominal: lunas.fold(0, (sum, item) => sum + item.nominal),
+      jumlahLunas: lunas.length,
+      jumlahPending: items.where((item) => item.status == 'PENDING').length,
+      jumlahVoid: items.where((item) => item.isVoid).length,
+      perJenis: const {},
+      perMetode: const {},
+    );
   }
 
   Future<void> _open(Widget page) async {
@@ -89,7 +117,8 @@ class _DashboardPageState extends State<DashboardPage> {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) return ErrorRetry(message: _error!, onRetry: _load);
 
-    final laporan = _laporan;
+    final laporan =
+        _laporan ?? ((user?.isUser ?? false) ? _laporanPribadi() : null);
     final theme = Theme.of(context);
 
     return RefreshIndicator(

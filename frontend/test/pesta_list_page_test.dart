@@ -58,7 +58,7 @@ void main() {
           id: 9,
           email: 'user@pajaktoraja.local',
           name: 'User Demo',
-          role: 'CUSTOMER',
+          role: 'USER',
         ),
       ),
     );

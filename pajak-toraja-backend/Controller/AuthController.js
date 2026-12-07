@@ -232,12 +232,15 @@ class AuthController {
       const userId = parseInt(req.params.id);
       const { newRole } = req.body;
 
-      const validRoles = ["CUSTOMER", "ADMIN", "SUPER_ADMIN", "PIMPINAN", "OPD", "PEMUNGUT", "PEMILIK_PESTA"];
-      if (!newRole || !validRoles.includes(newRole.toUpperCase())) {
+      const validRoles = ["USER", "ADMIN", "SUPER_ADMIN", "PIMPINAN", "OPD", "PEMUNGUT"];
+      // Aplikasi versi lama masih mengirim CUSTOMER/PEMILIK_PESTA.
+      const requested = String(newRole || '').toUpperCase();
+      const normalized = ["CUSTOMER", "PEMILIK_PESTA"].includes(requested) ? "USER" : requested;
+      if (!newRole || !validRoles.includes(normalized)) {
         return res.status(400).json({ status: false, message: `Role tidak valid.` });
       }
 
-      const updatedUser = await AuthService.updateRole(userId, newRole);
+      const updatedUser = await AuthService.updateRole(userId, normalized);
       return res.status(200).json({ status: true, message: `Peran pengguna berhasil diubah.`, data: updatedUser });
     } catch (error) {
       if (error.code === "P2025") return res.status(404).json({ status: false, message: "Pengguna tidak ditemukan." });

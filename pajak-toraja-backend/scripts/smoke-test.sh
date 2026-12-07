@@ -173,7 +173,7 @@ COUNT=$(json_get data.length <"$BODY")
   || { echo "FAIL daftar admin kosong"; FAIL=$((FAIL + 1)); }
 
 CODE=$(call GET /admin/users "$TOKEN")
-check "GET /admin/users (CUSTOMER) ditolak" 403 "$CODE"
+check "GET /admin/users (USER) ditolak" 403 "$CODE"
 
 CODE=$(call PUT "/admin/users/$USER_ID/role" "$ADMIN_TOKEN" '{"newRole":"MODERATOR"}')
 check "PUT /admin/users/:id/role -> MODERATOR" 200 "$CODE"
@@ -184,8 +184,8 @@ check "PUT /admin/users/:id/role -> MODERATOR" 200 "$CODE"
 CODE=$(call PUT "/admin/users/$USER_ID/role" "$ADMIN_TOKEN" '{"newRole":"SUPERUSER"}')
 check "PUT /admin/users/:id/role tidak valid" 400 "$CODE"
 
-CODE=$(call PUT "/admin/users/$USER_ID/role" "$ADMIN_TOKEN" '{"newRole":"CUSTOMER"}')
-check "PUT /admin/users/:id/role kembali CUSTOMER" 200 "$CODE"
+CODE=$(call PUT "/admin/users/$USER_ID/role" "$ADMIN_TOKEN" '{"newRole":"USER"}')
+check "PUT /admin/users/:id/role kembali USER" 200 "$CODE"
 
 CODE=$(call PUT /admin/users/99999999/role "$ADMIN_TOKEN" '{"newRole":"ADMIN"}')
 check "PUT /admin/users/:id/role user tidak ada" 404 "$CODE"

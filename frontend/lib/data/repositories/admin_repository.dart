@@ -13,14 +13,16 @@ class AdminRepository {
   final AppDatabase _db;
 
   /// Role yang dikenal aplikasi.
+  ///
+  /// USER adalah warga/pemilik pesta. CUSTOMER dan PEMILIK_PESTA sudah
+  /// digabung ke USER.
   static const List<String> roles = [
-    'CUSTOMER',
-    'ADMIN',
-    'SUPER_ADMIN',
+    'USER',
+    'PEMUNGUT',
     'PIMPINAN',
     'OPD',
-    'PEMUNGUT',
-    'PEMILIK_PESTA',
+    'ADMIN',
+    'SUPER_ADMIN',
   ];
 
   Future<List<UserModel>> getUsers() async {

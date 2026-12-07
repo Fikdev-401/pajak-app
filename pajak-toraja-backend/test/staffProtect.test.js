@@ -40,8 +40,8 @@ test('pimpinan tidak boleh membuat pesta/transaksi', () => {
     assert.equal(res.statusCode, 403);
 });
 
-test('customer ditolak dari laporan', () => {
-    const { allowed, res } = jalankan(reportProtect, 'CUSTOMER');
+test('user ditolak dari laporan', () => {
+    const { allowed, res } = jalankan(reportProtect, 'USER');
     assert.equal(allowed, false);
     assert.equal(res.statusCode, 403);
 });
@@ -58,10 +58,10 @@ test('hanya admin yang boleh void', () => {
 });
 
 test('role baca-saja ditolak dari aksi tulis', () => {
-    for (const role of ['PIMPINAN', 'OPD', 'PEMILIK_PESTA']) {
+    for (const role of ['PIMPINAN', 'OPD']) {
         assert.equal(jalankan(writeProtect, role).allowed, false, role);
     }
-    for (const role of ['CUSTOMER', 'PEMUNGUT', 'ADMIN']) {
+    for (const role of ['USER', 'CUSTOMER', 'PEMILIK_PESTA', 'PEMUNGUT', 'ADMIN']) {
         assert.equal(jalankan(writeProtect, role).allowed, true, role);
     }
 });

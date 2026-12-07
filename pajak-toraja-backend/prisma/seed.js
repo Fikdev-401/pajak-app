@@ -39,11 +39,11 @@ async function main() {
         passwordHash,
     );
     const pemilik = await upsertUser(
-        { name: 'Pemilik Pesta Demo', email: 'pemilik@pajaktoraja.local', role: 'PEMILIK_PESTA' },
+        { name: 'Pemilik Pesta Demo', email: 'pemilik@pajaktoraja.local', role: 'USER' },
         passwordHash,
     );
     await upsertUser(
-        { name: 'User Demo', email: 'user@pajaktoraja.local', role: 'CUSTOMER' },
+        { name: 'User Demo', email: 'user@pajaktoraja.local', role: 'USER' },
         passwordHash,
     );
 

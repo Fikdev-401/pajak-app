@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 import 'package:uuid/uuid.dart';
 
 import '../models/user_model.dart';
@@ -19,10 +22,28 @@ class AppDatabase {
   static final AppDatabase instance = AppDatabase._();
 
   static const String _fileName = 'pajak_toraja_offline.db';
-  static const int _version = 2;
+  static const int _version = 3;
   static const Uuid _uuid = Uuid();
 
   Database? _db;
+
+  static bool _factoryReady = false;
+
+  /// `sqflite` hanya menyiapkan database factory di Android/iOS.
+  /// Di desktop (Linux/Windows/macOS) factory harus dipasang manual via FFI.
+  static void _ensureDatabaseFactory() {
+    if (_factoryReady || kIsWeb) return;
+
+    final isDesktop =
+        defaultTargetPlatform == TargetPlatform.linux ||
+        defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.macOS;
+    if (!isDesktop) return;
+
+    ffi.sqfliteFfiInit();
+    databaseFactory = ffi.databaseFactoryFfi;
+    _factoryReady = true;
+  }
 
   /// ID user server yang sedang login.
   int? currentUserId;
@@ -38,6 +59,7 @@ class AppDatabase {
   }
 
   Future<Database> _open() async {
+    _ensureDatabaseFactory();
     final path = p.join(await getDatabasesPath(), _fileName);
     return openDatabase(
       path,
@@ -48,6 +70,7 @@ class AppDatabase {
   }
 
   /// v2: outbox diberi `user_id` agar antrean tidak tercampur antar akun.
+  /// v3: cache pesta menyimpan akun pemilik untuk aksi tautkan/lepas.
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       try {
@@ -55,6 +78,21 @@ class AppDatabase {
       } on DatabaseException catch (error) {
         if (!error.toString().toLowerCase().contains('duplicate column')) {
           rethrow;
+        }
+      }
+    }
+    if (oldVersion < 3) {
+      for (final sql in [
+        'ALTER TABLE pesta ADD COLUMN pemilik_user_id INTEGER',
+        'ALTER TABLE pesta ADD COLUMN pemilik_email TEXT',
+        'ALTER TABLE pesta ADD COLUMN pemilik_nama TEXT',
+      ]) {
+        try {
+          await db.execute(sql);
+        } on DatabaseException catch (error) {
+          if (!error.toString().toLowerCase().contains('duplicate column')) {
+            rethrow;
+          }
         }
       }
     }
@@ -74,7 +112,7 @@ class AppDatabase {
         email TEXT NOT NULL UNIQUE,
         name TEXT,
         phone TEXT,
-        role TEXT NOT NULL DEFAULT 'CUSTOMER',
+        role TEXT NOT NULL DEFAULT 'USER',
         status TEXT NOT NULL DEFAULT 'ACTIVE',
         avatar_url TEXT,
         is_verified INTEGER NOT NULL DEFAULT 1,
@@ -110,6 +148,9 @@ class AppDatabase {
         no_surat_izin TEXT NOT NULL,
         ditujukan_untuk TEXT,
         catatan TEXT,
+        pemilik_user_id INTEGER,
+        pemilik_email TEXT,
+        pemilik_nama TEXT,
         created_at TEXT NOT NULL,
         dirty INTEGER NOT NULL DEFAULT 0
       )
@@ -367,7 +408,7 @@ class AppDatabase {
       'email': (json['email']?.toString() ?? '').toLowerCase(),
       'name': nullableString(json['name']),
       'phone': nullableString(json['phone']),
-      'role': (json['role']?.toString() ?? 'CUSTOMER').toUpperCase(),
+      'role': UserModel.normalizeRole(json['role']?.toString()),
       'status': json['status']?.toString() ?? 'ACTIVE',
       'avatar_url': nullableString(json['avatarUrl']),
       'is_verified': asBool(json['isVerified']) ? 1 : 0,
@@ -409,7 +450,7 @@ class AppDatabase {
       email: row['email']?.toString() ?? '',
       name: row['name']?.toString(),
       phone: row['phone']?.toString(),
-      role: (row['role']?.toString() ?? 'CUSTOMER').toUpperCase(),
+      role: UserModel.normalizeRole(row['role']?.toString()),
       status: row['status']?.toString() ?? 'ACTIVE',
       avatarUrl: row['avatar_url']?.toString(),
       isVerified: asBool(row['is_verified']),
@@ -431,6 +472,10 @@ class AppDatabase {
   }) async {
     final serverId = asInt(json['id']);
     final clientRef = nullableString(json['clientRef']);
+    final pemilik = json['pemilik'];
+    final pemilikMap = pemilik is Map
+        ? Map<String, dynamic>.from(pemilik)
+        : null;
     final db = await database;
 
     final existing = await _findLocal(
@@ -456,6 +501,14 @@ class AppDatabase {
       'no_surat_izin': json['noSuratIzin']?.toString() ?? '',
       'ditujukan_untuk': nullableString(json['ditujukanUntuk']),
       'catatan': nullableString(json['catatan']),
+      'pemilik_user_id':
+          asInt(json['pemilikUserId']) ?? asInt(pemilikMap?['id']),
+      'pemilik_email':
+          nullableString(pemilikMap?['email']) ??
+          nullableString(json['pemilikEmail']),
+      'pemilik_nama':
+          nullableString(pemilikMap?['name']) ??
+          nullableString(json['pemilikNama']),
       'created_at':
           json['createdAt']?.toString() ??
           existing?['created_at']?.toString() ??

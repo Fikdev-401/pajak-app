@@ -9,8 +9,8 @@ class GoogleAuthService {
     if (AppConfig.googleClientId.isEmpty) {
       throw ApiException(
         message:
-            'GOOGLE_CLIENT_ID belum dikonfigurasi. Jalankan aplikasi '
-            'dengan --dart-define=GOOGLE_CLIENT_ID=...',
+            'GOOGLE_CLIENT_ID belum dikonfigurasi. Isi GOOGLE_CLIENT_ID di '
+            'frontend/.env (atau jalankan dengan --dart-define=GOOGLE_CLIENT_ID=...).',
       );
     }
 

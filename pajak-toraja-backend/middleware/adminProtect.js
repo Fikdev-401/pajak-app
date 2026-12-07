@@ -5,7 +5,7 @@ const adminProtect = (req, res, next) => {
         // Jika role adalah ADMIN, lanjutkan ke controller
         next(); 
     } else {
-        // Jika role adalah CUSTOMER atau tidak ada (meskipun seharusnya dicegah oleh 'protect')
+        // Jika role bukan admin atau tidak ada (meskipun seharusnya dicegah oleh 'protect')
         return res.status(403).json({ 
             message: 'Akses Ditolak. Anda tidak memiliki izin untuk mengakses sumber daya ini.' 
         });

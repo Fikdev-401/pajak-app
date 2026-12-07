@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
 
 import 'app.dart';
@@ -21,6 +22,14 @@ import 'features/profile/bloc/profile_bloc.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Muat konfigurasi dari frontend/.env (base URL, Google client ID, dll).
+  // Jika file belum ada, AppConfig memakai default per platform.
+  try {
+    await dotenv.load(isOptional: true);
+  } catch (_) {
+    // Abaikan: .env opsional.
+  }
 
   final db = AppDatabase.instance;
   await db.init();

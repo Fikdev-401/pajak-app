@@ -67,7 +67,7 @@ Catatan: Pemilik Pesta hanya bisa melihat transaksi & petua' miliknya sendiri, d
 
 ```
 User            1─1 Pegawai          1─N PegawaiWilayah ─N─1 Kecamatan
-  │ role: SUPER_ADMIN | ADMIN | PIMPINAN | OPD | PEMUNGUT | PEMILIK_PESTA
+  │ role: SUPER_ADMIN | ADMIN | PIMPINAN | OPD | PEMUNGUT | USER
   │
   ├─1 PemilikPesta
   │

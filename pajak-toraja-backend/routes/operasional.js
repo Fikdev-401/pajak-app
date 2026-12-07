@@ -17,6 +17,10 @@ const router = express.Router();
 const JENIS_HEWAN = new Set(['KERBAU', 'BABI']);
 const METODE = new Set(['TUNAI', 'TRANSFER', 'QRIS', 'DANA', 'BRIVA']);
 
+// Akun yang boleh ditautkan sebagai pemilik pesta. USER adalah role baru;
+// CUSTOMER/PEMILIK_PESTA adalah alias lama yang dirapikan saat ditautkan.
+const PEMILIK_ROLES = new Set(['USER', 'CUSTOMER', 'PEMILIK_PESTA']);
+
 function badRequest(res, message) {
     return res.status(400).json({ status: false, message });
 }
@@ -86,7 +90,10 @@ router.get('/pesta', protect, async (req, res) => {
             where,
             orderBy: { tanggalAcara: 'desc' },
             take: 100,
-            include: { _count: { select: { transaksi: true } } },
+            include: {
+                _count: { select: { transaksi: true } },
+                pemilik: { select: { id: true, email: true, name: true } },
+            },
         });
         return res.json({ status: true, data: pesta });
     } catch (error) {
@@ -100,7 +107,10 @@ router.get('/pesta/:id', protect, async (req, res) => {
         if (!Number.isInteger(id)) return badRequest(res, 'ID pesta tidak valid.');
         const pesta = await prisma.pesta.findUnique({
             where: { id },
-            include: { transaksi: { orderBy: { createdAt: 'desc' } } },
+            include: {
+                transaksi: { orderBy: { createdAt: 'desc' } },
+                pemilik: { select: { id: true, email: true, name: true } },
+            },
         });
         if (!pesta) return res.status(404).json({ status: false, message: 'Pesta tidak ditemukan.' });
         const scope = await scopeFor(req.user);
@@ -126,7 +136,7 @@ router.post('/pesta', protect, staffProtect, async (req, res) => {
             }
         }
 
-        const required = ['namaPesta', 'tanggalAcara', 'namaPemilik', 'nik', 'alamat', 'noHp', 'kecamatan', 'lembang', 'noSuratIzin'];
+        const required = ['namaPesta', 'tanggalAcara', 'namaPemilik', 'alamat', 'noHp', 'kecamatan', 'lembang', 'noSuratIzin'];
         const missing = required.filter((key) => !String(body[key] || '').trim());
         if (missing.length) return badRequest(res, `Field wajib belum diisi: ${missing.join(', ')}.`);
 
@@ -137,10 +147,18 @@ router.post('/pesta', protect, staffProtect, async (req, res) => {
         const pemilikEmail = String(body.pemilikEmail || '').trim().toLowerCase();
         if (pemilikEmail) {
             const pemilik = await prisma.user.findUnique({ where: { email: pemilikEmail } });
-            if (!pemilik || String(pemilik.role).toUpperCase() !== 'PEMILIK_PESTA') {
-                return badRequest(res, 'Email pemilik harus akun dengan peran PEMILIK_PESTA.');
+            const peran = String(pemilik?.role || '').toUpperCase();
+            if (!pemilik || !PEMILIK_ROLES.has(peran)) {
+                return badRequest(res, 'Email pemilik harus akun warga dengan peran USER.');
             }
             pemilikUserId = pemilik.id;
+            // Rapikan akun lama saat pertama kali ditautkan ke pesta.
+            if (peran !== 'USER') {
+                await prisma.user.update({
+                    where: { id: pemilik.id },
+                    data: { role: 'USER' },
+                });
+            }
         }
 
         const pesta = await prisma.pesta.create({
@@ -149,7 +167,7 @@ router.post('/pesta', protect, staffProtect, async (req, res) => {
                 namaPesta: String(body.namaPesta).trim(),
                 tanggalAcara,
                 namaPemilik: String(body.namaPemilik).trim(),
-                nik: String(body.nik).trim(),
+                nik: body.nik ? String(body.nik).trim() : null,
                 alamat: String(body.alamat).trim(),
                 noHp: String(body.noHp).trim(),
                 kecamatan: String(body.kecamatan).trim(),
@@ -159,6 +177,9 @@ router.post('/pesta', protect, staffProtect, async (req, res) => {
                 catatan: body.catatan ? String(body.catatan).trim() : null,
                 pemilikUserId,
                 createdBy: req.user.id,
+            },
+            include: {
+                pemilik: { select: { id: true, email: true, name: true } },
             },
         });
         return res.status(201).json({ status: true, message: 'Pesta disimpan.', data: pesta });
@@ -174,6 +195,50 @@ router.post('/pesta', protect, staffProtect, async (req, res) => {
             return res.status(409).json({ status: false, message: 'Nomor surat izin sudah dipakai.' });
         }
         return res.status(500).json({ status: false, message: 'Gagal menyimpan pesta.', error: error.message });
+    }
+});
+
+// Menautkan pesta lama ke akun warga, atau melepas tautannya (email kosong).
+router.put('/pesta/:id/pemilik', protect, staffProtect, async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id)) return badRequest(res, 'ID pesta tidak valid.');
+
+        const pesta = await prisma.pesta.findUnique({ where: { id } });
+        if (!pesta) return res.status(404).json({ status: false, message: 'Pesta tidak ditemukan.' });
+
+        const pemilikEmail = String(req.body?.pemilikEmail || '').trim().toLowerCase();
+        let pemilikUserId = null;
+        if (pemilikEmail) {
+            const pemilik = await prisma.user.findUnique({ where: { email: pemilikEmail } });
+            const peran = String(pemilik?.role || '').toUpperCase();
+            if (!pemilik || !PEMILIK_ROLES.has(peran)) {
+                return badRequest(res, 'Email pemilik harus akun warga dengan peran USER.');
+            }
+            pemilikUserId = pemilik.id;
+            if (peran !== 'USER') {
+                await prisma.user.update({
+                    where: { id: pemilik.id },
+                    data: { role: 'USER' },
+                });
+            }
+        }
+
+        const updated = await prisma.pesta.update({
+            where: { id },
+            data: { pemilikUserId },
+            include: {
+                pemilik: { select: { id: true, email: true, name: true } },
+                _count: { select: { transaksi: true } },
+            },
+        });
+        return res.json({
+            status: true,
+            message: pemilikUserId ? 'Pemilik pesta ditautkan.' : 'Tautan pemilik dilepas.',
+            data: updated,
+        });
+    } catch (error) {
+        return res.status(500).json({ status: false, message: 'Gagal menautkan pemilik pesta.', error: error.message });
     }
 });
 

@@ -167,6 +167,111 @@ class _PestaListPageState extends State<PestaListPage> {
     );
   }
 
+  Future<void> _showLinkOwnerDialog(
+    PestaModel pesta,
+    BuildContext sheetContext,
+  ) async {
+    if (pesta.serverId == null) {
+      showMessage(
+        context,
+        'Pesta belum tersinkron ke server. Sambungkan internet lalu coba lagi.',
+      );
+      return;
+    }
+
+    final repository = context.read<OperasionalRepository>();
+    final controller = TextEditingController(text: pesta.pemilikEmail ?? '');
+    var saving = false;
+    String? error;
+
+    final changed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Tautkan pemilik pesta'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Masukkan email akun warga (role USER). '
+                'Warga akan melihat pesta ini di aplikasinya.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                enabled: !saving,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Email akun warga',
+                  hintText: 'nama@email.com',
+                  helperText: 'Kosongkan untuk melepas tautan.',
+                ),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  error!,
+                  style: TextStyle(
+                    color: Theme.of(dialogContext).colorScheme.error,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final email = controller.text.trim();
+                      setDialogState(() {
+                        saving = true;
+                        error = null;
+                      });
+                      try {
+                        await repository.tautkanPemilikPesta(
+                          pesta: pesta,
+                          email: email.isEmpty ? null : email,
+                        );
+                        if (!dialogContext.mounted) return;
+                        Navigator.of(dialogContext).pop(true);
+                      } on ApiException catch (exception) {
+                        if (!dialogContext.mounted) return;
+                        setDialogState(() {
+                          saving = false;
+                          error = exception.message;
+                        });
+                      }
+                    },
+              child: saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    controller.dispose();
+    if (changed == true && mounted) {
+      if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+      showMessage(context, 'Pemilik pesta diperbarui.');
+      _load();
+    }
+  }
+
   void _openDetail(PestaModel pesta, {required bool canCreate}) {
     showModalBottomSheet<void>(
       context: context,
@@ -186,7 +291,8 @@ class _PestaListPageState extends State<PestaListPage> {
             ),
             const SizedBox(height: 12),
             InfoRow(label: 'Pemilik', value: pesta.namaPemilik),
-            InfoRow(label: 'NIK', value: pesta.nik),
+            if (pesta.nik.trim().isNotEmpty)
+              InfoRow(label: 'NIK', value: pesta.nik),
             InfoRow(label: 'Alamat', value: pesta.alamat),
             InfoRow(label: 'HP/WA', value: pesta.noHp),
             InfoRow(
@@ -194,6 +300,17 @@ class _PestaListPageState extends State<PestaListPage> {
               value: '${pesta.lembang}, ${pesta.kecamatan}',
             ),
             InfoRow(label: 'Surat izin', value: pesta.noSuratIzin),
+            if (canCreate)
+              InfoRow(
+                label: 'Akun pemilik',
+                value: (pesta.pemilikEmail ?? '').trim().isEmpty
+                    ? 'Belum ditautkan'
+                    : [
+                        if ((pesta.pemilikNama ?? '').trim().isNotEmpty)
+                          pesta.pemilikNama!.trim(),
+                        pesta.pemilikEmail!.trim(),
+                      ].join(' • '),
+              ),
             InfoRow(
               label: 'Tanggal acara',
               value: formatTanggal(pesta.tanggalAcara),
@@ -203,7 +320,17 @@ class _PestaListPageState extends State<PestaListPage> {
             if ((pesta.catatan ?? '').isNotEmpty)
               InfoRow(label: 'Catatan', value: pesta.catatan!),
             const SizedBox(height: 16),
-            if (canCreate)
+            if (canCreate) ...[
+              OutlinedButton.icon(
+                onPressed: () => _showLinkOwnerDialog(pesta, sheetContext),
+                icon: const Icon(Icons.person_add_alt_1_outlined),
+                label: Text(
+                  (pesta.pemilikEmail ?? '').trim().isEmpty
+                      ? 'Tautkan pemilik pesta'
+                      : 'Ubah pemilik pesta',
+                ),
+              ),
+              const SizedBox(height: 8),
               FilledButton.icon(
                 onPressed: () {
                   final navigator = Navigator.of(context);
@@ -217,6 +344,7 @@ class _PestaListPageState extends State<PestaListPage> {
                 icon: const Icon(Icons.add_card_outlined),
                 label: const Text('Buat transaksi untuk pesta ini'),
               ),
+            ],
           ],
         ),
       ),

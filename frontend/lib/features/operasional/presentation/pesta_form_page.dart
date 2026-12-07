@@ -131,8 +131,7 @@ class _PestaFormPageState extends State<PestaFormPage> {
               controller: _nik,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(labelText: 'NIK'),
-              validator: _required,
+              decoration: const InputDecoration(labelText: 'NIK (opsional)'),
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -181,7 +180,9 @@ class _PestaFormPageState extends State<PestaFormPage> {
               keyboardType: TextInputType.emailAddress,
               decoration: const InputDecoration(
                 labelText: 'Email akun pemilik (opsional)',
-                helperText: 'Tautkan pesta ke akun berperan PEMILIK_PESTA.',
+                helperText:
+                    'Tautkan pesta ke akun warga (role USER). '
+                    'Pemilik akan melihat pesta ini di aplikasinya.',
               ),
             ),
             const SizedBox(height: 12),

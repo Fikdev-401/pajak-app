@@ -4,7 +4,7 @@ class UserModel {
     required this.email,
     this.name,
     this.phone,
-    this.role = 'CUSTOMER',
+    this.role = 'USER',
     this.status = 'ACTIVE',
     this.avatarUrl,
     this.isVerified = true,
@@ -45,18 +45,33 @@ class UserModel {
 
   bool get isOpd => role.toUpperCase() == 'OPD';
 
-  bool get isPemilikPesta => role.toUpperCase() == 'PEMILIK_PESTA';
+  /// Warga/pemilik pesta. CUSTOMER & PEMILIK_PESTA adalah role lama yang
+  /// sekarang digabung menjadi USER.
+  bool get isUser {
+    const values = {'USER', 'CUSTOMER', 'PEMILIK_PESTA'};
+    return values.contains(role.toUpperCase());
+  }
+
+  bool get isPemilikPesta => isUser;
 
   /// Pimpinan/OPD boleh membaca laporan, tetapi tidak boleh membuat data.
   bool get canViewLaporan => isStaff || isPimpinan || isOpd;
 
-  /// Role yang hanya boleh melihat data operasional.
-  bool get isReadOnlyRole => isPimpinan || isOpd || isPemilikPesta;
+  /// Hanya pengawasan yang benar-benar tidak boleh menulis.
+  /// USER tetap boleh mencatat Petua'.
+  bool get isReadOnlyRole => isPimpinan || isOpd;
 
   String get displayName {
     final value = name?.trim() ?? '';
     if (value.isEmpty) return email.split('@').first;
     return value;
+  }
+
+  /// Menyeragamkan role lama ke model baru.
+  static String normalizeRole(String? value) {
+    final role = (value ?? 'USER').toUpperCase();
+    if (role == 'CUSTOMER' || role == 'PEMILIK_PESTA') return 'USER';
+    return role;
   }
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
@@ -65,7 +80,7 @@ class UserModel {
       email: json['email'] as String? ?? '',
       name: json['name'] as String?,
       phone: json['phone'] as String?,
-      role: (json['role'] as String?)?.toUpperCase() ?? 'CUSTOMER',
+      role: normalizeRole(json['role'] as String?),
       status: json['status'] as String? ?? 'ACTIVE',
       avatarUrl: json['avatarUrl'] as String?,
       isVerified: json['isVerified'] as bool? ?? true,

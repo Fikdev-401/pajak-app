@@ -59,17 +59,16 @@ class _PetuaFormPageState extends State<PetuaFormPage> {
 
     try {
       await context.read<OperasionalRepository>().createPetua(
-            namaPesta: _namaPesta.text,
-            tanggalAcara: _tanggalAcara,
-            jenis: _jenis,
-            namaPemberi: _namaPemberi.text,
-            ditujukanKepada: _ditujukanKepada.text,
-            nominal: _jenis == 'UANG' ? int.tryParse(_nominal.text) : null,
-            jenisHewan: _jenis == 'HEWAN' ? _jenisHewan : null,
-            jumlahHewan:
-                _jenis == 'HEWAN' ? int.tryParse(_jumlahHewan.text) : null,
-            catatan: _catatan.text.trim().isEmpty ? null : _catatan.text.trim(),
-          );
+        namaPesta: _namaPesta.text,
+        tanggalAcara: _tanggalAcara,
+        jenis: _jenis,
+        namaPemberi: _namaPemberi.text,
+        ditujukanKepada: _ditujukanKepada.text,
+        nominal: _jenis == 'UANG' ? int.tryParse(_nominal.text) : null,
+        jenisHewan: _jenis == 'HEWAN' ? _jenisHewan : null,
+        jumlahHewan: _jenis == 'HEWAN' ? int.tryParse(_jumlahHewan.text) : null,
+        catatan: _catatan.text.trim().isEmpty ? null : _catatan.text.trim(),
+      );
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (error) {
@@ -132,7 +131,9 @@ class _PetuaFormPageState extends State<PetuaFormPage> {
                 decoration: const InputDecoration(labelText: 'Nominal (Rp)'),
                 validator: (value) {
                   final parsed = int.tryParse(value ?? '');
-                  if (parsed == null || parsed < 1) return 'Nominal tidak valid';
+                  if (parsed == null || parsed < 1) {
+                    return 'Nominal tidak valid';
+                  }
                   return null;
                 },
               )
@@ -169,22 +170,25 @@ class _PetuaFormPageState extends State<PetuaFormPage> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _ditujukanKepada,
-              decoration:
-                  const InputDecoration(labelText: 'Ditujukan kepada siapa'),
+              decoration: const InputDecoration(
+                labelText: 'Ditujukan kepada siapa',
+              ),
               validator: _required,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _catatan,
               maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Catatan (opsional)'),
+              decoration: const InputDecoration(
+                labelText: 'Catatan (opsional)',
+              ),
             ),
             const SizedBox(height: 8),
             Text(
               'Foto petua\' belum bisa diunggah dari perangkat ini.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 20),
             FilledButton(

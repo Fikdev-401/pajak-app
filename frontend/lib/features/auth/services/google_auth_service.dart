@@ -8,7 +8,8 @@ class GoogleAuthService {
   Future<String> getIdToken() async {
     if (AppConfig.googleClientId.isEmpty) {
       throw ApiException(
-        message: 'GOOGLE_CLIENT_ID belum dikonfigurasi. Jalankan aplikasi '
+        message:
+            'GOOGLE_CLIENT_ID belum dikonfigurasi. Jalankan aplikasi '
             'dengan --dart-define=GOOGLE_CLIENT_ID=...',
       );
     }
@@ -28,7 +29,8 @@ class GoogleAuthService {
       final idToken = auth.idToken;
       if (idToken == null || idToken.isEmpty) {
         throw ApiException(
-          message: 'Google tidak mengembalikan ID token. Periksa '
+          message:
+              'Google tidak mengembalikan ID token. Periksa '
               'serverClientId / SHA-1 aplikasi di Google Cloud Console.',
         );
       }

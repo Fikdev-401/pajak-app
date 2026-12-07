@@ -9,7 +9,9 @@ class AppConfig {
 
   /// Client ID OAuth Google (tipe "Web application").
   /// Samakan dengan GOOGLE_CLIENT_ID di .env backend.
-  static const String googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
+  static const String googleClientId = String.fromEnvironment(
+    'GOOGLE_CLIENT_ID',
+  );
 
   static String get apiBaseUrl {
     if (_envBaseUrl.isNotEmpty) return _envBaseUrl;

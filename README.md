@@ -25,7 +25,40 @@ Semua endpoint berada di bawah prefix `/api` (lihat `pajak-toraja-backend/routes
 | GET | `/api/admin/users` | Bearer + role ADMIN | `AuthController.getAllUsers` | `AdminUsersPage` (`AdminUsersRequested`) |
 | PUT | `/api/admin/users/:id/role` | Bearer + role ADMIN | `AuthController.updateRole` | menu peran di `AdminUsersPage` |
 
-Catatan: role yang valid untuk `PUT /api/admin/users/:id/role` adalah `CUSTOMER`, `ADMIN`, `MODERATOR`.
+Catatan: role yang valid untuk `PUT /api/admin/users/:id/role` adalah `CUSTOMER`,
+`ADMIN`, `SUPER_ADMIN`, `PIMPINAN`, `OPD`, `PEMUNGUT`, `PEMILIK_PESTA`.
+
+## Mode offline-first (SQLite + outbox)
+
+Frontend menyimpan cache data dan perubahan offline di SQLite, lalu
+mengirimkannya otomatis ke MySQL saat kembali online.
+
+Alur singkat:
+
+1. **Baca** — repository memuat data dari cache SQLite. Saat online,
+   `SyncService.ensureFresh()` menarik data terbaru dari API terlebih dahulu.
+2. **Tulis saat online** — request langsung dikirim ke API. Bila sukses,
+   respons di-*upsert* ke cache.
+3. **Tulis saat offline** — data disimpan lokal (termasuk avatar sebagai BLOB
+   di tabel `local_files`) dan dimasukkan ke tabel `outbox`.
+4. **Kembali online** — `SyncService` mendorong outbox berurutan
+   (pesta → transaksi → petua → tarif/profil/admin), lalu menarik ulang data.
+   Retry aman karena backend memakai `clientRef` unik (idempotency key).
+
+Tabel lokal utama: `users`, `pesta`, `transaksi`, `pembayaran`,
+`tarif_pajak`, `petua`, `local_files`, `outbox`.
+
+Catatan penting:
+
+- Login, verifikasi email, lupa/reset password, ubah email, dan ubah kata sandi
+  tetap **online-only**.
+- Pembayaran QRIS tetap **online-only** dan membutuhkan transaksi yang sudah
+  memiliki `server_id`. Transaksi offline tetap tersimpan dan bisa dibayar
+  setelah tersinkron.
+- Migration idempotency: `20261207000000_add_client_ref` menambahkan kolom
+  `client_ref` unik pada `pesta`, `transaksi`, dan `petua`.
+- Endpoint `POST /api/transaksi` menerima `pestaClientRef` sehingga transaksi
+  offline dapat merujuk pesta yang baru tersinkron.
 
 ## Setup backend
 

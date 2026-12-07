@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pajak_toraja/core/network/api_client.dart';
 import 'package:pajak_toraja/core/storage/token_storage.dart';
+import 'package:pajak_toraja/data/local/app_database.dart';
 import 'package:pajak_toraja/data/models/pesta_model.dart';
 import 'package:pajak_toraja/data/models/user_model.dart';
 import 'package:pajak_toraja/data/repositories/auth_repository.dart';
@@ -15,7 +16,7 @@ import 'package:pajak_toraja/features/operasional/presentation/pesta_list_page.d
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeOperasionalRepository extends OperasionalRepository {
-  _FakeOperasionalRepository(super.api);
+  _FakeOperasionalRepository(super.api, super.db);
 
   @override
   Future<List<PestaModel>> getPesta({String? q}) async {
@@ -42,10 +43,11 @@ void main() {
     final storage = TokenStorage();
     await storage.init();
     final api = ApiClient(storage);
+    final db = AppDatabase.instance;
 
     final authBloc = AuthBloc(
-      authRepository: AuthRepository(api),
-      userRepository: UserRepository(api),
+      authRepository: AuthRepository(api, db),
+      userRepository: UserRepository(api, db),
       tokenStorage: storage,
       googleAuthService: GoogleAuthService(),
     );
@@ -65,7 +67,7 @@ void main() {
       MultiRepositoryProvider(
         providers: [
           RepositoryProvider<OperasionalRepository>.value(
-            value: _FakeOperasionalRepository(api),
+            value: _FakeOperasionalRepository(api, db),
           ),
         ],
         child: BlocProvider<AuthBloc>.value(

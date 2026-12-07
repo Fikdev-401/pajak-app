@@ -32,18 +32,20 @@ class _VerifyEmailPageState extends State<VerifyEmailPage> {
 
     setState(() => _isSubmitting = true);
     try {
-      final message = await context
-          .read<AuthRepository>()
-          .verifyEmail(_tokenController.text);
+      final message = await context.read<AuthRepository>().verifyEmail(
+        _tokenController.text,
+      );
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
       Navigator.of(context).pop();
     } on ApiException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.message)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }

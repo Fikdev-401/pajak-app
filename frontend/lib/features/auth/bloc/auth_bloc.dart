@@ -13,11 +13,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     required UserRepository userRepository,
     required TokenStorage tokenStorage,
     required GoogleAuthService googleAuthService,
-  })  : _authRepository = authRepository,
-        _userRepository = userRepository,
-        _tokenStorage = tokenStorage,
-        _googleAuthService = googleAuthService,
-        super(const AuthState()) {
+  }) : _authRepository = authRepository,
+       _userRepository = userRepository,
+       _tokenStorage = tokenStorage,
+       _googleAuthService = googleAuthService,
+       super(const AuthState()) {
     on<AuthStarted>(_onStarted);
     on<AuthLoginRequested>(_onLoginRequested);
     on<AuthRegisterRequested>(_onRegisterRequested);
@@ -50,10 +50,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     } on ApiException catch (error) {
       if (error.statusCode == 401 || error.statusCode == 403) {
         await _tokenStorage.clear();
-        emit(const AuthState(
-          status: AuthStatus.unauthenticated,
-          message: 'Sesi berakhir, silakan login kembali.',
-        ));
+        emit(
+          const AuthState(
+            status: AuthStatus.unauthenticated,
+            message: 'Sesi berakhir, silakan login kembali.',
+          ),
+        );
         return;
       }
 
@@ -64,10 +66,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       }
 
       await _tokenStorage.clear();
-      emit(AuthState(
-        status: AuthStatus.unauthenticated,
-        message: error.message,
-      ));
+      emit(
+        AuthState(status: AuthStatus.unauthenticated, message: error.message),
+      );
     }
   }
 
@@ -85,11 +86,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       await _tokenStorage.saveSession(token: result.token, user: result.user);
       emit(AuthState(status: AuthStatus.authenticated, user: result.user));
     } on ApiException catch (error) {
-      emit(AuthState(
-        status: AuthStatus.unauthenticated,
-        message: error.message,
-        needsVerification: error.needsVerification,
-      ));
+      emit(
+        AuthState(
+          status: AuthStatus.unauthenticated,
+          message: error.message,
+          needsVerification: error.needsVerification,
+        ),
+      );
     }
   }
 
@@ -108,10 +111,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       await _tokenStorage.saveSession(token: result.token, user: result.user);
       emit(AuthState(status: AuthStatus.authenticated, user: result.user));
     } on ApiException catch (error) {
-      emit(AuthState(
-        status: AuthStatus.unauthenticated,
-        message: error.message,
-      ));
+      emit(
+        AuthState(status: AuthStatus.unauthenticated, message: error.message),
+      );
     }
   }
 
@@ -127,10 +129,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       await _tokenStorage.saveSession(token: result.token, user: result.user);
       emit(AuthState(status: AuthStatus.authenticated, user: result.user));
     } on ApiException catch (error) {
-      emit(AuthState(
-        status: AuthStatus.unauthenticated,
-        message: error.message,
-      ));
+      emit(
+        AuthState(status: AuthStatus.unauthenticated, message: error.message),
+      );
     }
   }
 
@@ -147,10 +148,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
 
     await _tokenStorage.clear();
-    emit(const AuthState(
-      status: AuthStatus.unauthenticated,
-      message: 'Anda telah keluar.',
-    ));
+    emit(
+      const AuthState(
+        status: AuthStatus.unauthenticated,
+        message: 'Anda telah keluar.',
+      ),
+    );
   }
 
   Future<void> _onSessionExpired(
@@ -158,10 +161,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     Emitter<AuthState> emit,
   ) async {
     await _tokenStorage.clear();
-    emit(const AuthState(
-      status: AuthStatus.unauthenticated,
-      message: 'Sesi berakhir, silakan login kembali.',
-    ));
+    emit(
+      const AuthState(
+        status: AuthStatus.unauthenticated,
+        message: 'Sesi berakhir, silakan login kembali.',
+      ),
+    );
   }
 
   Future<void> _onUserUpdated(
@@ -172,10 +177,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(state.copyWith(user: event.user));
   }
 
-  void _onMessageCleared(
-    AuthMessageCleared event,
-    Emitter<AuthState> emit,
-  ) {
+  void _onMessageCleared(AuthMessageCleared event, Emitter<AuthState> emit) {
     emit(state.copyWith(clearMessage: true, needsVerification: false));
   }
 }

@@ -57,9 +57,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
       }
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal memilih gambar: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal memilih gambar: $error')));
     }
   }
 
@@ -67,14 +67,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     FocusScope.of(context).unfocus();
     context.read<ProfileBloc>().add(
-          ProfileUpdateRequested(
-            name: _nameController.text,
-            phone: _phoneController.text,
-            notificationUpdates: _notificationUpdates,
-            notificationOrders: _notificationOrders,
-            avatarPath: _avatarPath,
-          ),
-        );
+      ProfileUpdateRequested(
+        name: _nameController.text,
+        phone: _phoneController.text,
+        notificationUpdates: _notificationUpdates,
+        notificationOrders: _notificationOrders,
+        avatarPath: _avatarPath,
+      ),
+    );
   }
 
   @override
@@ -86,8 +86,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
             previous.isSaving && !current.isSaving,
         listener: (context, state) {
           if (state.error != null) {
-            ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(state.error!)));
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(state.error!)));
             context.read<ProfileBloc>().add(const ProfileMessageConsumed());
             return;
           }
@@ -134,7 +135,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
                                 child: Icon(
                                   Icons.camera_alt_outlined,
                                   size: 18,
-                                  color: Theme.of(context).colorScheme.onPrimary,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onPrimary,
                                 ),
                               ),
                             ),
@@ -181,8 +184,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
                             value: _notificationUpdates,
                             onChanged: isSaving
                                 ? null
-                                : (value) =>
-                                    setState(() => _notificationUpdates = value),
+                                : (value) => setState(
+                                    () => _notificationUpdates = value,
+                                  ),
                           ),
                           Divider(
                             height: 1,
@@ -193,8 +197,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
                             value: _notificationOrders,
                             onChanged: isSaving
                                 ? null
-                                : (value) =>
-                                    setState(() => _notificationOrders = value),
+                                : (value) => setState(
+                                    () => _notificationOrders = value,
+                                  ),
                           ),
                         ],
                       ),

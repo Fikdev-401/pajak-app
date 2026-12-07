@@ -45,18 +45,20 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
     setState(() => _isSubmitting = true);
     try {
       final message = await context.read<AuthRepository>().resetPassword(
-            token: _tokenController.text,
-            newPassword: _passwordController.text,
-          );
+        token: _tokenController.text,
+        newPassword: _passwordController.text,
+      );
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
       Navigator.of(context).popUntil((route) => route.isFirst);
     } on ApiException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.message)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -99,8 +101,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                         helperText: 'Minimal 6 karakter',
                         prefixIcon: const Icon(Icons.lock_reset_outlined),
                         suffixIcon: IconButton(
-                          onPressed: () =>
-                              setState(() => _obscure = !_obscure),
+                          onPressed: () => setState(() => _obscure = !_obscure),
                           icon: Icon(
                             _obscure
                                 ? Icons.visibility_outlined

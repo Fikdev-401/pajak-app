@@ -1,7 +1,7 @@
-import 'package:dio/dio.dart';
-
 import '../../core/network/api_client.dart';
 import '../../core/network/api_exception.dart';
+import '../../core/network/connectivity_status.dart';
+import '../local/app_database.dart';
 import '../models/user_model.dart';
 
 class AuthResult {
@@ -19,27 +19,27 @@ class ForgotPasswordResult {
   });
 
   final String message;
-
-  /// Hanya dikirim backend saat mode development tanpa konfigurasi SMTP.
   final String? resetToken;
   final bool emailSent;
 }
 
-/// Endpoint publik di bawah /api/auth.
+/// Autentikasi tetap online-only, tetapi sesi & profil di-cache ke SQLite
+/// agar aplikasi bisa dibuka dan dipakai saat offline.
 class AuthRepository {
-  AuthRepository(this._api);
+  AuthRepository(this._api, this._db);
 
   final ApiClient _api;
+  final AppDatabase _db;
 
   Future<AuthResult> login({
     required String email,
     required String password,
   }) async {
-    final json = await _api.postJson(
+    final response = await _api.postJson(
       '/auth/login',
-      body: {'email': email.trim(), 'password': password},
+      body: {'email': email.trim().toLowerCase(), 'password': password},
     );
-    return _parseAuthResult(json);
+    return await _consumeAuthResponse(response);
   }
 
   Future<AuthResult> register({
@@ -47,37 +47,48 @@ class AuthRepository {
     required String email,
     required String password,
   }) async {
-    final json = await _api.postJson(
+    final response = await _api.postJson(
       '/auth/register',
-      body: {'name': name.trim(), 'email': email.trim(), 'password': password},
+      body: {
+        'name': name.trim(),
+        'email': email.trim().toLowerCase(),
+        'password': password,
+      },
     );
-    return _parseAuthResult(json);
-  }
-
-  Future<String> verifyEmail(String token) async {
-    final json = await _api.postJson(
-      '/auth/verify-email',
-      body: {'token': token.trim()},
-    );
-    return json['message'] as String? ?? 'Email berhasil diverifikasi.';
+    return await _consumeAuthResponse(response);
   }
 
   Future<AuthResult> loginWithGoogle(String idToken) async {
-    final json = await _api.postJson('/auth/google', body: {'token': idToken});
-    return _parseAuthResult(json);
+    final response = await _api.postJson(
+      '/auth/google',
+      body: {'token': idToken},
+    );
+    return await _consumeAuthResponse(response);
+  }
+
+  Future<String> verifyEmail(String token) async {
+    if (token.trim().isEmpty) {
+      throw ApiException(message: 'Token verifikasi wajib diisi.');
+    }
+    final response = await _api.postJson(
+      '/auth/verify-email',
+      body: {'token': token.trim()},
+    );
+    return response['message']?.toString() ??
+        'Email berhasil diverifikasi. Silakan login.';
   }
 
   Future<ForgotPasswordResult> forgotPassword(String email) async {
-    final json = await _api.postJson(
+    final response = await _api.postJson(
       '/auth/forgot-password',
-      body: {'email': email.trim()},
+      body: {'email': email.trim().toLowerCase()},
     );
-
     return ForgotPasswordResult(
-      message: json['message'] as String? ??
+      message:
+          response['message']?.toString() ??
           'Jika email terdaftar, instruksi reset password telah dikirim.',
-      resetToken: json['resetToken'] as String?,
-      emailSent: json['emailSent'] == true,
+      resetToken: response['resetToken']?.toString(),
+      emailSent: response['emailSent'] == true,
     );
   }
 
@@ -85,40 +96,50 @@ class AuthRepository {
     required String token,
     required String newPassword,
   }) async {
-    final json = await _api.postJson(
+    final response = await _api.postJson(
       '/auth/reset-password',
       body: {'token': token.trim(), 'newPassword': newPassword},
     );
-    return json['message'] as String? ?? 'Password berhasil direset.';
+    return response['message']?.toString() ??
+        'Password berhasil direset. Silakan login.';
   }
 
   Future<void> logout() async {
-    await _api.postJson('/auth/logout');
+    if (await hasNetworkConnection()) {
+      try {
+        await _api.postJson('/auth/logout');
+      } on ApiException {
+        // Token tetap dihapus lokal walaupun server tidak bisa dihubungi.
+      }
+    }
+
+    _db.currentUserId = null;
+    // Cegah data pengguna sebelumnya terlihat oleh pengguna berikutnya.
+    // Outbox tetap disimpan agar perubahan offline bisa dikirim saat login lagi.
+    await _db.clearLocalCache(keepOutbox: true);
   }
 
-  AuthResult _parseAuthResult(Map<String, dynamic> json) {
-    final token = json['token'];
-    if (token is! String || token.isEmpty) {
+  Future<AuthResult> _consumeAuthResponse(Map<String, dynamic> response) async {
+    final token = response['token']?.toString() ?? '';
+    if (token.isEmpty) {
       throw ApiException(
-        message: 'Respons server tidak menyertakan token.',
+        message: 'Server tidak mengirim token autentikasi.',
         statusCode: 500,
       );
     }
 
-    final data = json['data'];
+    final data = response['data'];
     if (data is! Map) {
       throw ApiException(
-        message: 'Respons server tidak menyertakan data pengguna.',
+        message: 'Server tidak mengirim data pengguna.',
         statusCode: 500,
       );
     }
 
-    return AuthResult(
-      token: token,
-      user: UserModel.fromJson(Map<String, dynamic>.from(data)),
-    );
+    final userJson = Map<String, dynamic>.from(data);
+    final user = UserModel.fromJson(userJson);
+    _db.currentUserId = user.id;
+    await _db.upsertUserFromJson(userJson, force: true);
+    return AuthResult(token: token, user: user);
   }
 }
-
-/// Helper agar repository lain tidak perlu import dio secara langsung.
-typedef FormDataBuilder = FormData Function();

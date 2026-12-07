@@ -59,6 +59,7 @@ model TarifPajak {
 
 model Pesta {
   id             Int         @id @default(autoincrement())
+  clientRef      String?     @unique @map("client_ref")
   namaPesta      String      @map("nama_pesta")
   tanggalAcara   DateTime    @map("tanggal_acara")
   namaPemilik    String      @map("nama_pemilik")
@@ -84,6 +85,7 @@ model Pesta {
 
 model Transaksi {
   id         Int       @id @default(autoincrement())
+  clientRef  String?   @unique @map("client_ref")
   kodeStruk  String    @unique @map("kode_struk")
   pestaId    Int       @map("pesta_id")
   petugasId  Int       @map("petugas_id")
@@ -109,6 +111,7 @@ model Transaksi {
 
 model Petua {
   id               Int      @id @default(autoincrement())
+  clientRef        String?  @unique @map("client_ref")
   namaPesta        String   @map("nama_pesta")
   tanggalAcara     DateTime @map("tanggal_acara")
   jenis            String

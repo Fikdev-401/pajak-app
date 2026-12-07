@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'core/sync/sync_service.dart';
 import 'core/theme/app_theme.dart';
 import 'data/models/user_model.dart';
 import 'features/admin/presentation/admin_users_page.dart';
@@ -229,6 +230,7 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         actions: [
+          const _SyncIndicator(),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: IconButton(
@@ -303,6 +305,73 @@ class _SplashScreen extends StatelessWidget {
               height: 22,
               child: CircularProgressIndicator(strokeWidth: 2.4),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Indikator kecil di AppBar: offline, sedang sync, atau ada antrean.
+class _SyncIndicator extends StatelessWidget {
+  const _SyncIndicator();
+
+  @override
+  Widget build(BuildContext context) {
+    final sync = context.watch<SyncService>();
+    final pending = sync.pendingCount;
+    final show = sync.syncing || !sync.online || pending > 0;
+    if (!show) return const SizedBox.shrink();
+
+    final scheme = Theme.of(context).colorScheme;
+    final IconData icon;
+    final String message;
+    if (sync.syncing) {
+      icon = Icons.cloud_sync_outlined;
+      message = 'Menyinkronkan data...';
+    } else if (!sync.online) {
+      icon = Icons.cloud_off_outlined;
+      message = pending > 0
+          ? 'Offline — $pending perubahan menunggu koneksi'
+          : 'Offline — memakai data lokal';
+    } else {
+      icon = Icons.cloud_upload_outlined;
+      message = '$pending perubahan menunggu sinkronisasi';
+    }
+
+    return Tooltip(
+      message: message,
+      child: Container(
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (sync.syncing)
+              SizedBox(
+                width: 15,
+                height: 15,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: scheme.primary,
+                ),
+              )
+            else
+              Icon(icon, size: 16, color: scheme.primary),
+            if (pending > 0) ...[
+              const SizedBox(width: 6),
+              Text(
+                '$pending',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: scheme.primary,
+                ),
+              ),
+            ],
           ],
         ),
       ),

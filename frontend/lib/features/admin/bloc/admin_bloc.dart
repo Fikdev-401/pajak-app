@@ -6,8 +6,8 @@ import 'admin_state.dart';
 
 class AdminBloc extends Bloc<AdminEvent, AdminState> {
   AdminBloc({required AdminRepository adminRepository})
-      : _adminRepository = adminRepository,
-        super(const AdminState()) {
+    : _adminRepository = adminRepository,
+      super(const AdminState()) {
     on<AdminUsersRequested>(_onUsersRequested);
     on<AdminRoleUpdateRequested>(_onRoleUpdateRequested);
     on<AdminWilayahUpdateRequested>(_onWilayahUpdateRequested);
@@ -33,11 +33,13 @@ class AdminBloc extends Bloc<AdminEvent, AdminState> {
     AdminRoleUpdateRequested event,
     Emitter<AdminState> emit,
   ) async {
-    emit(state.copyWith(
-      updatingUserId: event.userId,
-      clearError: true,
-      clearMessage: true,
-    ));
+    emit(
+      state.copyWith(
+        updatingUserId: event.userId,
+        clearError: true,
+        clearMessage: true,
+      ),
+    );
 
     try {
       final updated = await _adminRepository.updateRole(
@@ -48,11 +50,14 @@ class AdminBloc extends Bloc<AdminEvent, AdminState> {
           .map((user) => user.id == updated.id ? updated : user)
           .toList();
 
-      emit(AdminState(
-        status: AdminStatus.ready,
-        users: users,
-        message: 'Peran ${updated.displayName} diubah menjadi ${updated.role}.',
-      ));
+      emit(
+        AdminState(
+          status: AdminStatus.ready,
+          users: users,
+          message:
+              'Peran ${updated.displayName} diubah menjadi ${updated.role}.',
+        ),
+      );
     } on ApiException catch (error) {
       emit(state.copyWith(clearUpdatingUser: true, error: error.message));
     }
@@ -62,11 +67,13 @@ class AdminBloc extends Bloc<AdminEvent, AdminState> {
     AdminWilayahUpdateRequested event,
     Emitter<AdminState> emit,
   ) async {
-    emit(state.copyWith(
-      updatingUserId: event.userId,
-      clearError: true,
-      clearMessage: true,
-    ));
+    emit(
+      state.copyWith(
+        updatingUserId: event.userId,
+        clearError: true,
+        clearMessage: true,
+      ),
+    );
 
     try {
       final updated = await _adminRepository.updateWilayah(
@@ -77,17 +84,22 @@ class AdminBloc extends Bloc<AdminEvent, AdminState> {
           .map((user) => user.id == updated.id ? updated : user)
           .toList();
 
-      emit(AdminState(
-        status: AdminStatus.ready,
-        users: users,
-        message: 'Wilayah ${updated.displayName} disimpan.',
-      ));
+      emit(
+        AdminState(
+          status: AdminStatus.ready,
+          users: users,
+          message: 'Wilayah ${updated.displayName} disimpan.',
+        ),
+      );
     } on ApiException catch (error) {
       emit(state.copyWith(clearUpdatingUser: true, error: error.message));
     }
   }
 
-  void _onMessageConsumed(AdminMessageConsumed event, Emitter<AdminState> emit) {
+  void _onMessageConsumed(
+    AdminMessageConsumed event,
+    Emitter<AdminState> emit,
+  ) {
     emit(state.copyWith(clearMessage: true, clearError: true));
   }
 }

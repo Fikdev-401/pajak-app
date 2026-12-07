@@ -6,8 +6,8 @@ import 'profile_state.dart';
 
 class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
   ProfileBloc({required UserRepository userRepository})
-      : _userRepository = userRepository,
-        super(const ProfileState()) {
+    : _userRepository = userRepository,
+      super(const ProfileState()) {
     on<ProfileRequested>(_onRequested);
     on<ProfileUpdateRequested>(_onUpdateRequested);
     on<ProfileEmailChangeRequested>(_onEmailChangeRequested);
@@ -26,10 +26,14 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       final user = await _userRepository.getProfile();
       emit(ProfileState(status: ProfileStatus.ready, user: user));
     } on ApiException catch (error) {
-      emit(state.copyWith(
-        status: state.user == null ? ProfileStatus.failure : ProfileStatus.ready,
-        error: error.message,
-      ));
+      emit(
+        state.copyWith(
+          status: state.user == null
+              ? ProfileStatus.failure
+              : ProfileStatus.ready,
+          error: error.message,
+        ),
+      );
     }
   }
 
@@ -46,11 +50,13 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         notificationOrders: event.notificationOrders,
         avatarPath: event.avatarPath,
       );
-      emit(ProfileState(
-        status: ProfileStatus.ready,
-        user: user,
-        message: 'Profil berhasil diperbarui.',
-      ));
+      emit(
+        ProfileState(
+          status: ProfileStatus.ready,
+          user: user,
+          message: 'Profil berhasil diperbarui.',
+        ),
+      );
     } on ApiException catch (error) {
       emit(state.copyWith(isSaving: false, error: error.message));
     }
@@ -66,11 +72,13 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         newEmail: event.newEmail,
         currentPassword: event.currentPassword,
       );
-      emit(ProfileState(
-        status: ProfileStatus.ready,
-        user: user,
-        message: 'Email berhasil diperbarui.',
-      ));
+      emit(
+        ProfileState(
+          status: ProfileStatus.ready,
+          user: user,
+          message: 'Email berhasil diperbarui.',
+        ),
+      );
     } on ApiException catch (error) {
       emit(state.copyWith(isSaving: false, error: error.message));
     }

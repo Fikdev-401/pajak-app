@@ -116,6 +116,16 @@ router.get('/pesta/:id', protect, async (req, res) => {
 router.post('/pesta', protect, staffProtect, async (req, res) => {
     try {
         const body = req.body || {};
+        const clientRef = String(body.clientRef || '').trim() || null;
+
+        // Idempotensi sync offline: clientRef yang sama mengembalikan data lama.
+        if (clientRef) {
+            const existing = await prisma.pesta.findUnique({ where: { clientRef } });
+            if (existing) {
+                return res.json({ status: true, message: 'Pesta sudah tersinkron.', data: existing });
+            }
+        }
+
         const required = ['namaPesta', 'tanggalAcara', 'namaPemilik', 'nik', 'alamat', 'noHp', 'kecamatan', 'lembang', 'noSuratIzin'];
         const missing = required.filter((key) => !String(body[key] || '').trim());
         if (missing.length) return badRequest(res, `Field wajib belum diisi: ${missing.join(', ')}.`);
@@ -135,6 +145,7 @@ router.post('/pesta', protect, staffProtect, async (req, res) => {
 
         const pesta = await prisma.pesta.create({
             data: {
+                clientRef,
                 namaPesta: String(body.namaPesta).trim(),
                 tanggalAcara,
                 namaPemilik: String(body.namaPemilik).trim(),
@@ -153,6 +164,13 @@ router.post('/pesta', protect, staffProtect, async (req, res) => {
         return res.status(201).json({ status: true, message: 'Pesta disimpan.', data: pesta });
     } catch (error) {
         if (error.code === 'P2002') {
+            const clientRef = String(req.body?.clientRef || '').trim();
+            if (clientRef) {
+                const existing = await prisma.pesta.findUnique({ where: { clientRef } });
+                if (existing) {
+                    return res.json({ status: true, message: 'Pesta sudah tersinkron.', data: existing });
+                }
+            }
             return res.status(409).json({ status: false, message: 'Nomor surat izin sudah dipakai.' });
         }
         return res.status(500).json({ status: false, message: 'Gagal menyimpan pesta.', error: error.message });
@@ -248,9 +266,29 @@ router.get('/transaksi/:kode', protect, async (req, res) => {
 
 router.post('/transaksi', protect, staffProtect, async (req, res) => {
     try {
-        const pestaId = Number(req.body.pestaId);
-        const jenisHewan = String(req.body.jenisHewan || '').toUpperCase();
-        const metode = String(req.body.metode || '').toUpperCase();
+        const body = req.body || {};
+        const clientRef = String(body.clientRef || '').trim() || null;
+
+        // Idempotensi sync offline: jangan buat transaksi ganda saat retry.
+        if (clientRef) {
+            const existing = await prisma.transaksi.findUnique({
+                where: { clientRef },
+                include: { pesta: true },
+            });
+            if (existing) {
+                return res.json({ status: true, message: 'Transaksi sudah tersinkron.', data: existing });
+            }
+        }
+
+        let pestaId = Number(body.pestaId);
+        const pestaClientRef = String(body.pestaClientRef || '').trim();
+        if ((!Number.isInteger(pestaId) || pestaId <= 0) && pestaClientRef) {
+            const pestaLokal = await prisma.pesta.findUnique({ where: { clientRef: pestaClientRef } });
+            if (pestaLokal) pestaId = pestaLokal.id;
+        }
+
+        const jenisHewan = String(body.jenisHewan || '').toUpperCase();
+        const metode = String(body.metode || '').toUpperCase();
 
         if (!Number.isInteger(pestaId)) return badRequest(res, 'Pilih pesta terlebih dahulu.');
         if (!JENIS_HEWAN.has(jenisHewan)) return badRequest(res, 'Jenis hewan harus KERBAU atau BABI.');
@@ -271,6 +309,7 @@ router.post('/transaksi', protect, staffProtect, async (req, res) => {
 
         const transaksi = await prisma.transaksi.create({
             data: {
+                clientRef,
                 kodeStruk: generateKodeStruk(),
                 pestaId,
                 petugasId: req.user.id,
@@ -285,6 +324,16 @@ router.post('/transaksi', protect, staffProtect, async (req, res) => {
         return res.status(201).json({ status: true, message: 'Transaksi dibuat.', data: transaksi });
     } catch (error) {
         if (error.code === 'P2002') {
+            const clientRef = String(req.body?.clientRef || '').trim();
+            if (clientRef) {
+                const existing = await prisma.transaksi.findUnique({
+                    where: { clientRef },
+                    include: { pesta: true },
+                });
+                if (existing) {
+                    return res.json({ status: true, message: 'Transaksi sudah tersinkron.', data: existing });
+                }
+            }
             return res.status(409).json({ status: false, message: 'Kode struk bentrok, coba lagi.' });
         }
         return res.status(500).json({ status: false, message: 'Gagal membuat transaksi.', error: error.message });
@@ -329,6 +378,15 @@ router.get('/petua', protect, async (req, res) => {
 router.post('/petua', protect, writeProtect, async (req, res) => {
     try {
         const body = req.body || {};
+        const clientRef = String(body.clientRef || '').trim() || null;
+
+        if (clientRef) {
+            const existing = await prisma.petua.findUnique({ where: { clientRef } });
+            if (existing) {
+                return res.json({ status: true, message: 'Petua sudah tersinkron.', data: existing });
+            }
+        }
+
         const jenis = String(body.jenis || '').toUpperCase();
         if (!['UANG', 'HEWAN'].includes(jenis)) return badRequest(res, 'Jenis petua harus UANG atau HEWAN.');
 
@@ -355,6 +413,7 @@ router.post('/petua', protect, writeProtect, async (req, res) => {
 
         const petua = await prisma.petua.create({
             data: {
+                clientRef,
                 namaPesta: String(body.namaPesta).trim(),
                 tanggalAcara,
                 jenis,
@@ -369,6 +428,15 @@ router.post('/petua', protect, writeProtect, async (req, res) => {
         });
         return res.status(201).json({ status: true, message: 'Petua\' disimpan.', data: petua });
     } catch (error) {
+        if (error.code === 'P2002') {
+            const clientRef = String(req.body?.clientRef || '').trim();
+            if (clientRef) {
+                const existing = await prisma.petua.findUnique({ where: { clientRef } });
+                if (existing) {
+                    return res.json({ status: true, message: 'Petua sudah tersinkron.', data: existing });
+                }
+            }
+        }
         return res.status(500).json({ status: false, message: 'Gagal menyimpan petua.', error: error.message });
     }
 });

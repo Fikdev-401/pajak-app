@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:provider/provider.dart';
 
 import 'app.dart';
 import 'core/network/api_client.dart';
 import 'core/storage/token_storage.dart';
+import 'core/sync/sync_service.dart';
+import 'data/local/app_database.dart';
 import 'data/repositories/admin_repository.dart';
-import 'data/repositories/operasional_repository.dart';
 import 'data/repositories/auth_repository.dart';
+import 'data/repositories/operasional_repository.dart';
 import 'data/repositories/user_repository.dart';
 import 'features/admin/bloc/admin_bloc.dart';
 import 'features/auth/bloc/auth_bloc.dart';
@@ -17,45 +22,80 @@ import 'features/profile/bloc/profile_bloc.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  final db = AppDatabase.instance;
+  await db.init();
+
   final tokenStorage = TokenStorage();
   await tokenStorage.init();
 
+  // Pulihkan pengguna terakhir agar profil & data cache langsung tersedia.
+  final cachedUser = tokenStorage.cachedUser;
+  if (cachedUser != null) {
+    db.currentUserId = cachedUser.id;
+    await db.upsertUserFromJson(cachedUser.toJson());
+  }
+
   final apiClient = ApiClient(tokenStorage);
-  final authRepository = AuthRepository(apiClient);
-  final userRepository = UserRepository(apiClient);
-  final adminRepository = AdminRepository(apiClient);
-  final operasionalRepository = OperasionalRepository(apiClient);
+  final syncService = SyncService(
+    api: apiClient,
+    db: db,
+    tokenStorage: tokenStorage,
+  );
+
+  final authRepository = AuthRepository(apiClient, db);
+  final userRepository = UserRepository(apiClient, db);
+  final adminRepository = AdminRepository(apiClient, db);
+  final operasionalRepository = OperasionalRepository(
+    apiClient,
+    db,
+    syncService,
+  );
 
   final authBloc = AuthBloc(
     authRepository: authRepository,
     userRepository: userRepository,
     tokenStorage: tokenStorage,
     googleAuthService: GoogleAuthService(),
-  )..add(const AuthStarted());
+  );
 
   apiClient.onUnauthorized = () => authBloc.add(const AuthSessionExpired());
+  syncService.onUnauthorized = () => authBloc.add(const AuthSessionExpired());
+
+  // Setelah login berhasil, langsung dorong outbox & tarik data server.
+  authBloc.stream.listen((state) {
+    if (state.status != AuthStatus.authenticated) return;
+    final user = state.user;
+    if (user != null) db.currentUserId = user.id;
+    unawaited(syncService.sync());
+  });
+
+  await syncService.start();
+  authBloc.add(const AuthStarted());
 
   runApp(
-    MultiRepositoryProvider(
-      providers: [
-        RepositoryProvider<AuthRepository>.value(value: authRepository),
-        RepositoryProvider<UserRepository>.value(value: userRepository),
-        RepositoryProvider<AdminRepository>.value(value: adminRepository),
-        RepositoryProvider<OperasionalRepository>.value(
-          value: operasionalRepository,
-        ),
-      ],
-      child: MultiBlocProvider(
+    ChangeNotifierProvider<SyncService>.value(
+      value: syncService,
+      child: MultiRepositoryProvider(
         providers: [
-          BlocProvider<AuthBloc>.value(value: authBloc),
-          BlocProvider<ProfileBloc>(
-            create: (_) => ProfileBloc(userRepository: userRepository),
-          ),
-          BlocProvider<AdminBloc>(
-            create: (_) => AdminBloc(adminRepository: adminRepository),
+          RepositoryProvider<AuthRepository>.value(value: authRepository),
+          RepositoryProvider<UserRepository>.value(value: userRepository),
+          RepositoryProvider<AdminRepository>.value(value: adminRepository),
+          RepositoryProvider<OperasionalRepository>.value(
+            value: operasionalRepository,
           ),
         ],
-        child: const PajakTorajaApp(),
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider<AuthBloc>.value(value: authBloc),
+            BlocProvider<ProfileBloc>(
+              create: (_) => ProfileBloc(userRepository: userRepository),
+            ),
+            BlocProvider<AdminBloc>(
+              create: (_) => AdminBloc(adminRepository: adminRepository),
+            ),
+          ],
+          child: const PajakTorajaApp(),
+        ),
       ),
     ),
   );

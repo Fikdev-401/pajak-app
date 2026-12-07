@@ -36,8 +36,9 @@ class AdminState extends Equatable {
       users: users ?? this.users,
       error: clearError ? null : (error ?? this.error),
       message: clearMessage ? null : (message ?? this.message),
-      updatingUserId:
-          clearUpdatingUser ? null : (updatingUserId ?? this.updatingUserId),
+      updatingUserId: clearUpdatingUser
+          ? null
+          : (updatingUserId ?? this.updatingUserId),
     );
   }
 

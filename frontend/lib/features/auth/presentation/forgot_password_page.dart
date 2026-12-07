@@ -36,15 +36,16 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     });
 
     try {
-      final result = await context
-          .read<AuthRepository>()
-          .forgotPassword(_emailController.text);
+      final result = await context.read<AuthRepository>().forgotPassword(
+        _emailController.text,
+      );
       if (!mounted) return;
       setState(() => _result = result);
     } on ApiException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.message)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -113,8 +114,10 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                             children: [
                               Row(
                                 children: [
-                                  Icon(Icons.info_outline,
-                                      color: theme.colorScheme.primary),
+                                  Icon(
+                                    Icons.info_outline,
+                                    color: theme.colorScheme.primary,
+                                  ),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(

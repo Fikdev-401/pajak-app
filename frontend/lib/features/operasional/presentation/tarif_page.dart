@@ -92,41 +92,41 @@ class _TarifPageState extends State<TarifPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? ErrorRetry(message: _error!, onRetry: _load)
-              : ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    Text(
-                      'Tarif berlaku untuk transaksi baru. Struk lama tidak berubah.',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                    const SizedBox(height: 16),
-                    _TarifField(
-                      controller: _kerbau,
-                      label: 'Kerbau',
-                      icon: Icons.pets,
-                    ),
-                    const SizedBox(height: 12),
-                    _TarifField(
-                      controller: _babi,
-                      label: 'Babi',
-                      icon: Icons.set_meal_outlined,
-                    ),
-                    const SizedBox(height: 20),
-                    FilledButton(
-                      onPressed: _saving ? null : _save,
-                      child: _saving
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2.2),
-                            )
-                          : const Text('Simpan Tarif'),
-                    ),
-                  ],
+          ? ErrorRetry(message: _error!, onRetry: _load)
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text(
+                  'Tarif berlaku untuk transaksi baru. Struk lama tidak berubah.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
+                const SizedBox(height: 16),
+                _TarifField(
+                  controller: _kerbau,
+                  label: 'Kerbau',
+                  icon: Icons.pets,
+                ),
+                const SizedBox(height: 12),
+                _TarifField(
+                  controller: _babi,
+                  label: 'Babi',
+                  icon: Icons.set_meal_outlined,
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: _saving
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2.2),
+                        )
+                      : const Text('Simpan Tarif'),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -155,4 +155,3 @@ class _TarifField extends StatelessWidget {
     );
   }
 }
-

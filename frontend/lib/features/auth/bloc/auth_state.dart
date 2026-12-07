@@ -37,7 +37,13 @@ class AuthState extends Equatable {
   }
 
   @override
-  List<Object?> get props => [status, user, message, needsVerification, isSubmitting];
+  List<Object?> get props => [
+    status,
+    user,
+    message,
+    needsVerification,
+    isSubmitting,
+  ];
 }
 
 abstract class AuthEvent extends Equatable {

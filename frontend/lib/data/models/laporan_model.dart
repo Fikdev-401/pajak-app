@@ -67,9 +67,7 @@ class RekonsiliasiModel {
 
 Map<String, int> _asIntMap(dynamic value) {
   if (value is! Map) return const {};
-  return value.map(
-    (key, item) => MapEntry(key.toString(), _asInt(item) ?? 0),
-  );
+  return value.map((key, item) => MapEntry(key.toString(), _asInt(item) ?? 0));
 }
 
 int? _asInt(dynamic value) {

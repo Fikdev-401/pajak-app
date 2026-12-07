@@ -121,10 +121,9 @@ class _VerifikasiPageState extends State<VerifikasiPage> {
                 Expanded(
                   child: Text(
                     'Struk ditemukan',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 StatusChip(status: (data['status'] ?? '').toString()),
@@ -164,7 +163,8 @@ class _VerifikasiPageState extends State<VerifikasiPage> {
                     ),
                     InfoRow(
                       label: 'Wilayah',
-                      value: '${data['lembang'] ?? '-'}, '
+                      value:
+                          '${data['lembang'] ?? '-'}, '
                           '${data['kecamatan'] ?? '-'}',
                     ),
                     InfoRow(
@@ -187,8 +187,8 @@ class _VerifikasiPageState extends State<VerifikasiPage> {
             Text(
               'Halaman ini tidak menampilkan NIK, nomor HP, atau alamat pemilik.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ],

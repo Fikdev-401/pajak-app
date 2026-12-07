@@ -59,15 +59,17 @@ class _TransaksiFormPageState extends State<TransaksiFormPage> {
       setState(() {
         _pesta = pesta;
         _tarif = {for (final item in tarif) item.jenisHewan: item.nominal};
-        _pestaId = widget.initialPesta?.id ??
+        _pestaId =
+            widget.initialPesta?.id ??
             (pesta.isNotEmpty ? pesta.first.id : null);
         _loading = false;
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error =
-            error is ApiException ? error.message : 'Gagal memuat data transaksi.';
+        _error = error is ApiException
+            ? error.message
+            : 'Gagal memuat data transaksi.';
         _loading = false;
       });
     }
@@ -89,12 +91,13 @@ class _TransaksiFormPageState extends State<TransaksiFormPage> {
 
     setState(() => _saving = true);
     try {
-      final transaksi =
-          await context.read<OperasionalRepository>().createTransaksi(
-                pestaId: pestaId,
-                jenisHewan: _jenisHewan,
-                metode: _metodePilihan,
-              );
+      final transaksi = await context
+          .read<OperasionalRepository>()
+          .createTransaksi(
+            pestaId: pestaId,
+            jenisHewan: _jenisHewan,
+            metode: _metodePilihan,
+          );
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
@@ -120,151 +123,138 @@ class _TransaksiFormPageState extends State<TransaksiFormPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? ErrorRetry(message: _error!, onRetry: _load)
-              : ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    if (_pesta.isEmpty)
-                      EmptyState(
-                        icon: Icons.celebration_outlined,
-                        message:
-                            'Belum ada pesta. Tambahkan pesta sebelum membuat transaksi.',
-                        action: FilledButton(
-                          onPressed: () async {
-                            final created =
-                                await Navigator.of(context).push<bool>(
-                              MaterialPageRoute(
-                                builder: (_) => const PestaFormPage(),
-                              ),
-                            );
-                            if (created == true) _load();
-                          },
-                          child: const Text('Tambah pesta'),
-                        ),
-                      )
-                    else ...[
-                      DropdownButtonFormField<int>(
-                        initialValue: _pestaId,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Pesta'),
-                        items: _pesta
-                            .map(
-                              (item) => DropdownMenuItem<int>(
-                                value: item.id,
+          ? ErrorRetry(message: _error!, onRetry: _load)
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (_pesta.isEmpty)
+                  EmptyState(
+                    icon: Icons.celebration_outlined,
+                    message:
+                        'Belum ada pesta. Tambahkan pesta sebelum membuat transaksi.',
+                    action: FilledButton(
+                      onPressed: () async {
+                        final created = await Navigator.of(context).push<bool>(
+                          MaterialPageRoute(
+                            builder: (_) => const PestaFormPage(),
+                          ),
+                        );
+                        if (created == true) _load();
+                      },
+                      child: const Text('Tambah pesta'),
+                    ),
+                  )
+                else ...[
+                  DropdownButtonFormField<int>(
+                    initialValue: _pestaId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Pesta'),
+                    items: _pesta
+                        .map(
+                          (item) => DropdownMenuItem<int>(
+                            value: item.id,
+                            child: Text(
+                              '${item.namaPesta} • ${item.namaPemilik}',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) => setState(() => _pestaId = value),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: _jenisHewan,
+                    decoration: const InputDecoration(labelText: 'Jenis hewan'),
+                    items: const [
+                      DropdownMenuItem(value: 'KERBAU', child: Text('Kerbau')),
+                      DropdownMenuItem(value: 'BABI', child: Text('Babi')),
+                    ],
+                    onChanged: (value) =>
+                        setState(() => _jenisHewan = value ?? 'KERBAU'),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: _metodePilihan,
+                    decoration: const InputDecoration(
+                      labelText: 'Metode bayar',
+                    ),
+                    items: _metode
+                        .map(
+                          (item) =>
+                              DropdownMenuItem(value: item, child: Text(item)),
+                        )
+                        .toList(),
+                    onChanged: (value) =>
+                        setState(() => _metodePilihan = value ?? 'TUNAI'),
+                  ),
+                  const SizedBox(height: 16),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
                                 child: Text(
-                                  '${item.namaPesta} • ${item.namaPemilik}',
-                                  overflow: TextOverflow.ellipsis,
+                                  'Nominal pajak',
+                                  style: Theme.of(context).textTheme.bodyMedium,
                                 ),
                               ),
-                            )
-                            .toList(),
-                        onChanged: (value) => setState(() => _pestaId = value),
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        initialValue: _jenisHewan,
-                        decoration:
-                            const InputDecoration(labelText: 'Jenis hewan'),
-                        items: const [
-                          DropdownMenuItem(value: 'KERBAU', child: Text('Kerbau')),
-                          DropdownMenuItem(value: 'BABI', child: Text('Babi')),
-                        ],
-                        onChanged: (value) =>
-                            setState(() => _jenisHewan = value ?? 'KERBAU'),
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        initialValue: _metodePilihan,
-                        decoration:
-                            const InputDecoration(labelText: 'Metode bayar'),
-                        items: _metode
-                            .map(
-                              (item) => DropdownMenuItem(
-                                value: item,
-                                child: Text(item),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) =>
-                            setState(() => _metodePilihan = value ?? 'TUNAI'),
-                      ),
-                      const SizedBox(height: 16),
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      'Nominal pajak',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium,
-                                    ),
-                                  ),
-                                  Text(
-                                    _tarif.containsKey(_jenisHewan)
-                                        ? formatRupiah(_tarif[_jenisHewan]!)
-                                        : 'Belum diatur',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
                               Text(
-                                _metodePilihan == 'TUNAI'
-                                    ? 'Tunai langsung berstatus LUNAS dan struk bisa dicetak.'
-                                    : 'Non-tunai membuat QRIS dinamis QRISGate. Struk resmi '
-                                        'diterbitkan setelah pembayaran diterima.',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurfaceVariant,
-                                    ),
+                                _tarif.containsKey(_jenisHewan)
+                                    ? formatRupiah(_tarif[_jenisHewan]!)
+                                    : 'Belum diatur',
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
                               ),
                             ],
                           ),
-                        ),
-                      ),
-                      if (!_tarif.containsKey(_jenisHewan)) ...[
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const TarifPage(),
-                            ),
-                          ),
-                          icon: const Icon(Icons.price_change_outlined),
-                          label: const Text('Atur tarif pajak'),
-                        ),
-                      ],
-                      const SizedBox(height: 20),
-                      FilledButton(
-                        onPressed: _saving ? null : _submit,
-                        child: _saving
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.2,
+                          const SizedBox(height: 8),
+                          Text(
+                            _metodePilihan == 'TUNAI'
+                                ? 'Tunai langsung berstatus LUNAS dan struk bisa dicetak.'
+                                : 'Non-tunai membuat QRIS dinamis QRISGate. Struk resmi '
+                                      'diterbitkan setelah pembayaran diterima.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
                                 ),
-                              )
-                            : const Text('Simpan Transaksi'),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
+                  ),
+                  if (!_tarif.containsKey(_jenisHewan)) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const TarifPage(),
+                        ),
+                      ),
+                      icon: const Icon(Icons.price_change_outlined),
+                      label: const Text('Atur tarif pajak'),
+                    ),
                   ],
-                ),
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    onPressed: _saving ? null : _submit,
+                    child: _saving
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2.2),
+                          )
+                        : const Text('Simpan Transaksi'),
+                  ),
+                ],
+              ],
+            ),
     );
   }
 }

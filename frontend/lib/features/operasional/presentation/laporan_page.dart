@@ -39,9 +39,10 @@ class _LaporanPageState extends State<LaporanPage> {
       _error = null;
     });
     try {
-      final laporan = await context
-          .read<OperasionalRepository>()
-          .getLaporan(dari: _dari, sampai: _sampai);
+      final laporan = await context.read<OperasionalRepository>().getLaporan(
+        dari: _dari,
+        sampai: _sampai,
+      );
       if (!mounted) return;
       setState(() {
         _laporan = laporan;
@@ -50,8 +51,9 @@ class _LaporanPageState extends State<LaporanPage> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error =
-            error is ApiException ? error.message : 'Gagal memuat laporan.';
+        _error = error is ApiException
+            ? error.message
+            : 'Gagal memuat laporan.';
         _loading = false;
       });
     }
@@ -110,8 +112,8 @@ class _LaporanPageState extends State<LaporanPage> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null
-                    ? ErrorRetry(message: _error!, onRetry: _load)
-                    : _buildBody(context, _laporan!),
+                ? ErrorRetry(message: _error!, onRetry: _load)
+                : _buildBody(context, _laporan!),
           ),
         ],
       ),
@@ -161,8 +163,9 @@ class _LaporanPageState extends State<LaporanPage> {
                 const SizedBox(height: 4),
                 Text(
                   formatRupiah(laporan.totalNominal),
-                  style: theme.textTheme.headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.bold),
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -200,13 +203,13 @@ class _LaporanPageState extends State<LaporanPage> {
           children: laporan.perJenis.isEmpty
               ? [const Text('Belum ada transaksi lunas.')]
               : laporan.perJenis.entries
-                  .map(
-                    (entry) => InfoRow(
-                      label: entry.key,
-                      value: formatRupiah(entry.value),
-                    ),
-                  )
-                  .toList(),
+                    .map(
+                      (entry) => InfoRow(
+                        label: entry.key,
+                        value: formatRupiah(entry.value),
+                      ),
+                    )
+                    .toList(),
         ),
         const SizedBox(height: 12),
         SectionCard(
@@ -214,13 +217,13 @@ class _LaporanPageState extends State<LaporanPage> {
           children: laporan.perMetode.isEmpty
               ? [const Text('Belum ada transaksi lunas.')]
               : laporan.perMetode.entries
-                  .map(
-                    (entry) => InfoRow(
-                      label: entry.key,
-                      value: formatRupiah(entry.value),
-                    ),
-                  )
-                  .toList(),
+                    .map(
+                      (entry) => InfoRow(
+                        label: entry.key,
+                        value: formatRupiah(entry.value),
+                      ),
+                    )
+                    .toList(),
         ),
         const SizedBox(height: 12),
         SectionCard(
@@ -290,8 +293,9 @@ class _LaporanPageState extends State<LaporanPage> {
         const SizedBox(height: 12),
         Text(
           'Export Excel/PDF dan rekonsiliasi setoran bank belum tersedia.',
-          style: theme.textTheme.bodySmall
-              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
     );
@@ -299,11 +303,7 @@ class _LaporanPageState extends State<LaporanPage> {
 }
 
 class _Count extends StatelessWidget {
-  const _Count({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
+  const _Count({required this.label, required this.value, required this.color});
 
   final String label;
   final int value;
@@ -316,10 +316,10 @@ class _Count extends StatelessWidget {
       children: [
         Text(
           '$value',
-          style: Theme.of(context)
-              .textTheme
-              .titleMedium
-              ?.copyWith(color: color, fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            color: color,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         Text(label, style: Theme.of(context).textTheme.labelSmall),
       ],

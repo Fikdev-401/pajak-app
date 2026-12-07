@@ -32,11 +32,13 @@ class _RegisterPageState extends State<RegisterPage> {
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     FocusScope.of(context).unfocus();
-    context.read<AuthBloc>().add(AuthRegisterRequested(
-          name: _nameController.text,
-          email: _emailController.text,
-          password: _passwordController.text,
-        ));
+    context.read<AuthBloc>().add(
+      AuthRegisterRequested(
+        name: _nameController.text,
+        email: _emailController.text,
+        password: _passwordController.text,
+      ),
+    );
   }
 
   @override

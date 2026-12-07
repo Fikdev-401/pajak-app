@@ -38,11 +38,11 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     FocusScope.of(context).unfocus();
     context.read<ProfileBloc>().add(
-          ProfilePasswordChangeRequested(
-            currentPassword: _currentController.text,
-            newPassword: _newController.text,
-          ),
-        );
+      ProfilePasswordChangeRequested(
+        currentPassword: _currentController.text,
+        newPassword: _newController.text,
+      ),
+    );
   }
 
   @override
@@ -54,8 +54,9 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
             previous.isSaving && !current.isSaving,
         listener: (context, state) {
           if (state.error != null) {
-            ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(state.error!)));
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(state.error!)));
             context.read<ProfileBloc>().add(const ProfileMessageConsumed());
             return;
           }
@@ -79,8 +80,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                       textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(
                         labelText: 'Password saat ini',
-                        helperText:
-                            'Kosongkan jika akun dibuat lewat Google.',
+                        helperText: 'Kosongkan jika akun dibuat lewat Google.',
                         prefixIcon: Icon(Icons.lock_outline),
                       ),
                     ),
@@ -95,8 +95,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                         helperText: 'Minimal 6 karakter',
                         prefixIcon: const Icon(Icons.lock_reset_outlined),
                         suffixIcon: IconButton(
-                          onPressed: () =>
-                              setState(() => _obscure = !_obscure),
+                          onPressed: () => setState(() => _obscure = !_obscure),
                           icon: Icon(
                             _obscure
                                 ? Icons.visibility_outlined

@@ -71,12 +71,12 @@ class ProfileUpdateRequested extends ProfileEvent {
 
   @override
   List<Object?> get props => [
-        name,
-        phone,
-        notificationUpdates,
-        notificationOrders,
-        avatarPath,
-      ];
+    name,
+    phone,
+    notificationUpdates,
+    notificationOrders,
+    avatarPath,
+  ];
 }
 
 class ProfileEmailChangeRequested extends ProfileEvent {

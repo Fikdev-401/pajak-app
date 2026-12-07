@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../data/models/user_model.dart';
@@ -19,25 +21,37 @@ class UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final avatarUrl = user.avatarUrl;
+    final avatarUrl = user.avatarUrl?.trim();
 
     if (avatarUrl == null || avatarUrl.isEmpty) {
       return CircleAvatar(radius: radius, child: Text(_initials));
     }
 
+    final isRemote =
+        avatarUrl.startsWith('http://') || avatarUrl.startsWith('https://');
+
     return ClipOval(
-      child: Image.network(
-        avatarUrl,
-        width: radius * 2,
-        height: radius * 2,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) =>
-            CircleAvatar(radius: radius, child: Text(_initials)),
-        loadingBuilder: (context, child, progress) {
-          if (progress == null) return child;
-          return CircleAvatar(radius: radius, child: Text(_initials));
-        },
-      ),
+      child: isRemote
+          ? Image.network(
+              avatarUrl,
+              width: radius * 2,
+              height: radius * 2,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) =>
+                  CircleAvatar(radius: radius, child: Text(_initials)),
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) return child;
+                return CircleAvatar(radius: radius, child: Text(_initials));
+              },
+            )
+          : Image.file(
+              File(avatarUrl),
+              width: radius * 2,
+              height: radius * 2,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) =>
+                  CircleAvatar(radius: radius, child: Text(_initials)),
+            ),
     );
   }
 }

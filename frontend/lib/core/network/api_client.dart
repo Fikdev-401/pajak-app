@@ -20,13 +20,12 @@ class ApiClient {
         onError: (error, handler) {
           final status = error.response?.statusCode;
           final path = error.requestOptions.path;
-          final isAuthRequest = path.contains('/auth/login') ||
+          final isAuthRequest =
+              path.contains('/auth/login') ||
               path.contains('/auth/register') ||
               path.contains('/auth/google');
 
-          if (status == 401 &&
-              !isAuthRequest &&
-              _tokenStorage.token != null) {
+          if (status == 401 && !isAuthRequest && _tokenStorage.token != null) {
             onUnauthorized?.call();
           }
           handler.next(error);
@@ -42,12 +41,12 @@ class ApiClient {
   void Function()? onUnauthorized;
 
   static BaseOptions _baseOptions() => BaseOptions(
-        baseUrl: AppConfig.apiBaseUrl,
-        connectTimeout: const Duration(seconds: 20),
-        receiveTimeout: const Duration(seconds: 20),
-        sendTimeout: const Duration(seconds: 30),
-        headers: const {'Accept': 'application/json'},
-      );
+    baseUrl: AppConfig.apiBaseUrl,
+    connectTimeout: const Duration(seconds: 20),
+    receiveTimeout: const Duration(seconds: 20),
+    sendTimeout: const Duration(seconds: 30),
+    headers: const {'Accept': 'application/json'},
+  );
 
   Future<Map<String, dynamic>> getJson(
     String path, {
@@ -56,17 +55,11 @@ class ApiClient {
     return _send(() => _dio.get<dynamic>(path, queryParameters: query));
   }
 
-  Future<Map<String, dynamic>> postJson(
-    String path, {
-    Object? body,
-  }) {
+  Future<Map<String, dynamic>> postJson(String path, {Object? body}) {
     return _send(() => _dio.post<dynamic>(path, data: body));
   }
 
-  Future<Map<String, dynamic>> putJson(
-    String path, {
-    Object? body,
-  }) {
+  Future<Map<String, dynamic>> putJson(String path, {Object? body}) {
     return _send(() => _dio.put<dynamic>(path, data: body));
   }
 

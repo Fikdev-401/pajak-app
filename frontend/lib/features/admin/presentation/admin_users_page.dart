@@ -32,16 +32,15 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
       builder: (_) => _EditWilayahDialog(user: user),
     );
     if (result == null) return;
-    bloc.add(
-      AdminWilayahUpdateRequested(userId: user.id, kecamatan: result),
-    );
+    bloc.add(AdminWilayahUpdateRequested(userId: user.id, kecamatan: result));
   }
 
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<AdminBloc, AdminState>(
       listenWhen: (previous, current) =>
-          previous.message != current.message || previous.error != current.error,
+          previous.message != current.message ||
+          previous.error != current.error,
       listener: (context, state) {
         final text = state.error ?? state.message;
         if (text != null) {
@@ -71,9 +70,9 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                   ),
                   const SizedBox(height: 16),
                   FilledButton(
-                    onPressed: () => context
-                        .read<AdminBloc>()
-                        .add(const AdminUsersRequested()),
+                    onPressed: () => context.read<AdminBloc>().add(
+                      const AdminUsersRequested(),
+                    ),
                     child: const Text('Coba lagi'),
                   ),
                 ],
@@ -83,9 +82,8 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
         }
 
         return RefreshIndicator(
-          onRefresh: () async => context
-              .read<AdminBloc>()
-              .add(const AdminUsersRequested()),
+          onRefresh: () async =>
+              context.read<AdminBloc>().add(const AdminUsersRequested()),
           child: ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: state.users.length + 1,
@@ -106,8 +104,8 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                 user: user,
                 isUpdating: state.isUpdating(user.id),
                 onRoleSelected: (role) => context.read<AdminBloc>().add(
-                      AdminRoleUpdateRequested(userId: user.id, role: role),
-                    ),
+                  AdminRoleUpdateRequested(userId: user.id, role: role),
+                ),
                 onWilayahTap: () => _editWilayah(user),
               );
             },
@@ -130,8 +128,9 @@ class _EditWilayahDialog extends StatefulWidget {
 }
 
 class _EditWilayahDialogState extends State<_EditWilayahDialog> {
-  late final TextEditingController _kecamatan =
-      TextEditingController(text: widget.user.wilayah.join(', '));
+  late final TextEditingController _kecamatan = TextEditingController(
+    text: widget.user.wilayah.join(', '),
+  );
 
   @override
   void dispose() {

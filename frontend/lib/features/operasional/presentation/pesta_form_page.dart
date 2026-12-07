@@ -67,27 +67,29 @@ class _PestaFormPageState extends State<PestaFormPage> {
 
     try {
       await context.read<OperasionalRepository>().createPesta(
-            namaPesta: _namaPesta.text,
-            tanggalAcara: _tanggalAcara,
-            namaPemilik: _namaPemilik.text,
-            nik: _nik.text,
-            alamat: _alamat.text,
-            noHp: _noHp.text,
-            kecamatan: _kecamatan.text,
-            lembang: _lembang.text,
-            noSuratIzin: _noSuratIzin.text,
-            pemilikEmail: _pemilikEmail.text.trim().isEmpty
-                ? null
-                : _pemilikEmail.text.trim(),
-            ditujukanUntuk: _ditujukanUntuk.text.trim().isEmpty
-                ? null
-                : _ditujukanUntuk.text.trim(),
-            catatan: _catatan.text.trim().isEmpty ? null : _catatan.text.trim(),
-          );
+        namaPesta: _namaPesta.text,
+        tanggalAcara: _tanggalAcara,
+        namaPemilik: _namaPemilik.text,
+        nik: _nik.text,
+        alamat: _alamat.text,
+        noHp: _noHp.text,
+        kecamatan: _kecamatan.text,
+        lembang: _lembang.text,
+        noSuratIzin: _noSuratIzin.text,
+        pemilikEmail: _pemilikEmail.text.trim().isEmpty
+            ? null
+            : _pemilikEmail.text.trim(),
+        ditujukanUntuk: _ditujukanUntuk.text.trim().isEmpty
+            ? null
+            : _ditujukanUntuk.text.trim(),
+        catatan: _catatan.text.trim().isEmpty ? null : _catatan.text.trim(),
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Pesta berhasil disimpan.')));
+        ..showSnackBar(
+          const SnackBar(content: Text('Pesta berhasil disimpan.')),
+        );
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
@@ -151,8 +153,9 @@ class _PestaFormPageState extends State<PestaFormPage> {
                 Expanded(
                   child: TextFormField(
                     controller: _lembang,
-                    decoration:
-                        const InputDecoration(labelText: 'Lembang / Kelurahan'),
+                    decoration: const InputDecoration(
+                      labelText: 'Lembang / Kelurahan',
+                    ),
                     validator: _required,
                   ),
                 ),
@@ -192,7 +195,9 @@ class _PestaFormPageState extends State<PestaFormPage> {
             TextFormField(
               controller: _catatan,
               maxLines: 2,
-              decoration: const InputDecoration(labelText: 'Catatan (opsional)'),
+              decoration: const InputDecoration(
+                labelText: 'Catatan (opsional)',
+              ),
             ),
             const SizedBox(height: 12),
             InkWell(

@@ -7,7 +7,9 @@ import '../../core/network/api_exception.dart';
 import '../../core/network/connectivity_status.dart';
 import '../../core/sync/sync_service.dart';
 import '../local/app_database.dart';
+import '../models/laporan_acara_model.dart';
 import '../models/laporan_model.dart';
+import '../models/laporan_rekap_model.dart';
 import '../models/pembayaran_model.dart';
 import '../models/pesta_model.dart';
 import '../models/petua_model.dart';
@@ -72,6 +74,7 @@ class OperasionalRepository {
     required String kecamatan,
     required String lembang,
     required String noSuratIzin,
+    required String kategori,
     String? ditujukanUntuk,
     String? catatan,
     String? pemilikEmail,
@@ -88,6 +91,7 @@ class OperasionalRepository {
       'kecamatan': kecamatan.trim(),
       'lembang': lembang.trim(),
       'noSuratIzin': noSuratIzin.trim(),
+      'kategori': kategori,
       if (_nullable(ditujukanUntuk) != null)
         'ditujukanUntuk': _nullable(ditujukanUntuk),
       if (_nullable(catatan) != null) 'catatan': _nullable(catatan),
@@ -129,6 +133,7 @@ class OperasionalRepository {
       'kecamatan': kecamatan.trim(),
       'lembang': lembang.trim(),
       'no_surat_izin': noSuratIzin.trim(),
+      'kategori': kategori,
       'ditujukan_untuk': _nullable(ditujukanUntuk),
       'catatan': _nullable(catatan),
       'pemilik_email': _nullable(pemilikEmail),
@@ -188,6 +193,124 @@ class OperasionalRepository {
       );
     }
     return updated;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Laporan admin
+  // ---------------------------------------------------------------------------
+
+  /// Daftar acara langsung dari server untuk tab laporan Per Acara (online-only).
+  Future<List<PestaModel>> getLaporanDaftarPesta({
+    String? q,
+    String? kategori,
+  }) async {
+    await _pastikanOnline('Laporan acara memerlukan koneksi internet.');
+    final response = await _api.getJson(
+      '/pesta',
+      query: {
+        if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
+        if (kategori != null && kategori.isNotEmpty && kategori != 'SEMUA')
+          'kategori': kategori,
+      },
+    );
+    final raw = response['data'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((item) => PestaModel.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
+  /// Detail pemasukan satu acara. Laporan dihitung di server, jadi online-only.
+  Future<LaporanAcaraModel> getLaporanAcara(int pestaId) async {
+    await _pastikanOnline('Laporan acara memerlukan koneksi internet.');
+    final response = await _api.getJson('/laporan/acara/$pestaId');
+    return LaporanAcaraModel.fromJson(_dataMap(response));
+  }
+
+  /// Rekap LUNAS per bulan/tahun, dipecah per kategori pesta.
+  Future<LaporanRekapModel> getLaporanRekap({
+    required String mode,
+    required DateTime dari,
+    required DateTime sampai,
+  }) async {
+    await _pastikanOnline('Rekap laporan memerlukan koneksi internet.');
+    final response = await _api.getJson(
+      '/laporan/rekap',
+      query: {
+        'mode': mode,
+        'dari': _tanggalIso(dari),
+        'sampai': _tanggalIso(sampai),
+        'tz': DateTime.now().timeZoneOffset.inMinutes,
+      },
+    );
+    return LaporanRekapModel.fromJson(_dataMap(response));
+  }
+
+  /// Daftar acara pada satu periode rekap (drill-down).
+  Future<RekapAcaraModel> getRekapAcara({
+    required String mode,
+    required String periode,
+    String? kategori,
+  }) async {
+    await _pastikanOnline('Rincian rekap memerlukan koneksi internet.');
+    final response = await _api.getJson(
+      '/laporan/rekap/acara',
+      query: {
+        'mode': mode,
+        'periode': periode,
+        if (kategori != null && kategori.isNotEmpty) 'kategori': kategori,
+        'tz': DateTime.now().timeZoneOffset.inMinutes,
+      },
+    );
+    return RekapAcaraModel.fromJson(_dataMap(response));
+  }
+
+  /// Mengubah kategori pesta. Perlu koneksi karena dicatat di server.
+  Future<PestaModel> ubahKategoriPesta({
+    required PestaModel pesta,
+    required String kategori,
+  }) async {
+    final serverId = pesta.serverId;
+    if (serverId == null) {
+      throw ApiException(
+        message:
+            'Pesta belum tersinkron ke server. Sambungkan internet lalu coba lagi.',
+      );
+    }
+    if (!await hasNetworkConnection()) {
+      throw ApiException(
+        message: 'Mengubah kategori memerlukan koneksi internet.',
+      );
+    }
+
+    final response = await _api.putJson(
+      '/pesta/$serverId/kategori',
+      body: {'kategori': kategori},
+    );
+    await _db.upsertPestaFromJson(_dataMap(response), force: true);
+
+    final updated =
+        await _pestaByLocalId(pesta.id) ?? await _pestaByServerId(serverId);
+    if (updated == null) {
+      throw ApiException(
+        message: 'Kategori tersimpan tetapi data pesta gagal dibaca ulang.',
+        statusCode: 500,
+      );
+    }
+    return updated;
+  }
+
+  Future<void> _pastikanOnline(String pesan) async {
+    if (!await hasNetworkConnection()) {
+      throw ApiException(message: pesan);
+    }
+  }
+
+  static String _tanggalIso(DateTime value) {
+    final bulan = value.month.toString().padLeft(2, '0');
+    final tanggal = value.day.toString().padLeft(2, '0');
+    return '${value.year}-$bulan-$tanggal';
   }
 
   // ---------------------------------------------------------------------------
@@ -977,6 +1100,7 @@ class OperasionalRepository {
       'pemilikUserId': row['pemilik_user_id'],
       'pemilikEmail': row['pemilik_email'],
       'pemilikNama': row['pemilik_nama'],
+      'kategori': row['kategori'],
       'namaPesta': row['nama_pesta'],
       'tanggalAcara': row['tanggal_acara'],
       'namaPemilik': row['nama_pemilik'],

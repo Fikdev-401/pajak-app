@@ -22,7 +22,7 @@ class AppDatabase {
   static final AppDatabase instance = AppDatabase._();
 
   static const String _fileName = 'pajak_toraja_offline.db';
-  static const int _version = 3;
+  static const int _version = 4;
   static const Uuid _uuid = Uuid();
 
   Database? _db;
@@ -71,6 +71,7 @@ class AppDatabase {
 
   /// v2: outbox diberi `user_id` agar antrean tidak tercampur antar akun.
   /// v3: cache pesta menyimpan akun pemilik untuk aksi tautkan/lepas.
+  /// v4: cache pesta menyimpan kategori Rambu Solo/Tuka.
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       try {
@@ -93,6 +94,15 @@ class AppDatabase {
           if (!error.toString().toLowerCase().contains('duplicate column')) {
             rethrow;
           }
+        }
+      }
+    }
+    if (oldVersion < 4) {
+      try {
+        await db.execute('ALTER TABLE pesta ADD COLUMN kategori TEXT');
+      } on DatabaseException catch (error) {
+        if (!error.toString().toLowerCase().contains('duplicate column')) {
+          rethrow;
         }
       }
     }
@@ -148,6 +158,7 @@ class AppDatabase {
         no_surat_izin TEXT NOT NULL,
         ditujukan_untuk TEXT,
         catatan TEXT,
+        kategori TEXT,
         pemilik_user_id INTEGER,
         pemilik_email TEXT,
         pemilik_nama TEXT,
@@ -501,6 +512,7 @@ class AppDatabase {
       'no_surat_izin': json['noSuratIzin']?.toString() ?? '',
       'ditujukan_untuk': nullableString(json['ditujukanUntuk']),
       'catatan': nullableString(json['catatan']),
+      'kategori': nullableString(json['kategori']),
       'pemilik_user_id':
           asInt(json['pemilikUserId']) ?? asInt(pemilikMap?['id']),
       'pemilik_email':

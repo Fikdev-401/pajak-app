@@ -17,6 +17,7 @@ class PestaModel {
     this.pemilikUserId,
     this.pemilikEmail,
     this.pemilikNama,
+    this.kategori,
   });
 
   /// ID di server. Null jika pesta masih dibuat offline dan belum tersinkron.
@@ -40,6 +41,19 @@ class PestaModel {
   final String? pemilikEmail;
   final String? pemilikNama;
 
+  /// `RAMBU_SOLO`, `RAMBU_TUKA`, atau null untuk data lama.
+  final String? kategori;
+
+  static const kategoriRambuSolo = 'RAMBU_SOLO';
+  static const kategoriRambuTuka = 'RAMBU_TUKA';
+
+  static const daftarKategori = <String, String>{
+    kategoriRambuSolo: 'Rambu Solo',
+    kategoriRambuTuka: 'Rambu Tuka',
+  };
+
+  String get kategoriLabel => daftarKategori[kategori] ?? 'Belum ditentukan';
+
   factory PestaModel.fromJson(Map<String, dynamic> json) {
     final count = json['_count'];
     final pemilik = json['pemilik'];
@@ -51,12 +65,12 @@ class PestaModel {
       serverId: json.containsKey('serverId')
           ? _asInt(json['serverId'])
           : _asInt(json['id']),
-      pemilikUserId:
-          _asInt(json['pemilikUserId']) ?? _asInt(pemilikMap?['id']),
+      pemilikUserId: _asInt(json['pemilikUserId']) ?? _asInt(pemilikMap?['id']),
       pemilikEmail:
           _asString(pemilikMap?['email']) ?? _asString(json['pemilikEmail']),
       pemilikNama:
           _asString(pemilikMap?['name']) ?? _asString(json['pemilikNama']),
+      kategori: _asString(json['kategori']),
       namaPesta: json['namaPesta'] as String? ?? '',
       tanggalAcara: DateTime.tryParse(json['tanggalAcara']?.toString() ?? ''),
       namaPemilik: json['namaPemilik'] as String? ?? '',

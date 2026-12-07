@@ -62,9 +62,10 @@ async function main() {
 
     const pestaRante = await prisma.pesta.upsert({
         where: { noSuratIzin: '001/LJI/XII/2026' },
-        update: {},
+        update: { kategori: 'RAMBU_SOLO' },
         create: {
             namaPesta: "Rambu Solo' Keluarga Rante",
+            kategori: 'RAMBU_SOLO',
             tanggalAcara: new Date('2026-12-10T02:00:00.000Z'),
             namaPemilik: 'Yohanes Rante',
             nik: '7301010101010001',
@@ -81,9 +82,10 @@ async function main() {
 
     const pestaBuntu = await prisma.pesta.upsert({
         where: { noSuratIzin: '002/LJI/XII/2026' },
-        update: {},
+        update: { kategori: 'RAMBU_TUKA' },
         create: {
             namaPesta: 'Pesta Syukur Lembang Buntu',
+            kategori: 'RAMBU_TUKA',
             tanggalAcara: new Date('2026-12-12T03:00:00.000Z'),
             namaPemilik: 'Maria Toding',
             nik: '7301020202020002',
@@ -99,9 +101,10 @@ async function main() {
 
     const pestaSampe = await prisma.pesta.upsert({
         where: { noSuratIzin: '003/LJI/XII/2026' },
-        update: {},
+        update: { kategori: 'RAMBU_SOLO' },
         create: {
             namaPesta: 'Pemakaman Keluarga Sampe',
+            kategori: 'RAMBU_SOLO',
             tanggalAcara: new Date('2026-12-15T01:00:00.000Z'),
             namaPemilik: 'Yuliana Sampe',
             nik: '7301030303030003',

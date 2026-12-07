@@ -25,10 +25,26 @@ Semua endpoint berada di bawah prefix `/api` (lihat `pajak-toraja-backend/routes
 | GET | `/api/admin/users` | Bearer + role ADMIN | `AuthController.getAllUsers` | `AdminUsersPage` (`AdminUsersRequested`) |
 | PUT | `/api/admin/users/:id/role` | Bearer + role ADMIN | `AuthController.updateRole` | menu peran di `AdminUsersPage` |
 | PUT | `/api/pesta/:id/pemilik` | Bearer + petugas/admin | `routes/operasional.js` | detail pesta → **Tautkan pemilik pesta** |
+| PUT | `/api/pesta/:id/kategori` | Bearer + petugas/admin | `routes/operasional.js` | detail pesta → **Ubah kategori pesta** |
+| GET | `/api/laporan/acara/:pestaId` | Bearer + petugas/pimpinan/OPD | `routes/operasional.js` | tab **Laporan → Per Acara** |
+| GET | `/api/laporan/rekap` | Bearer + petugas/pimpinan/OPD | `routes/operasional.js` | tab **Laporan → Rekap** |
+| GET | `/api/laporan/rekap/acara` | Bearer + petugas/pimpinan/OPD | `routes/operasional.js` | drill-down periode rekap |
 
 Catatan: role yang valid untuk `PUT /api/admin/users/:id/role` adalah `USER`,
 `ADMIN`, `SUPER_ADMIN`, `PIMPINAN`, `OPD`, `PEMUNGUT`. Role lama `CUSTOMER`
 dan `PEMILIK_PESTA` otomatis dipetakan ke `USER`.
+
+## Laporan admin
+
+- Kategori `RAMBU_SOLO` / `RAMBU_TUKA` disimpan di `pesta.kategori`. Pesta lama
+  bernilai `NULL` dan ditampilkan sebagai **Belum ditentukan**.
+- Pemasukan hanya menghitung transaksi `LUNAS`. `PENDING` dan `VOID` tampil
+  terpisah dan tidak masuk total.
+- Rekap memakai tanggal pembayaran (`paid_at`, fallback `created_at`) dan zona
+  waktu perangkat yang dikirim lewat parameter `tz` (menit ke timur UTC).
+- Satu acara dapat muncul di beberapa periode bila pembayarannya tersebar.
+- Perubahan kategori dicatat di `pesta_kategori_log`.
+- Laporan dihitung di server (online-only); ekspor PDF/XLSX dibuat di aplikasi.
 
 ## Mode offline-first (SQLite + outbox)
 

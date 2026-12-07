@@ -121,9 +121,21 @@ Setelah lunas, Pemungut dapat membuka struk, mencetak, dan mengirim ringkasan ke
 
 ### 4.3 Laporan
 
-- Buka **Laporan** dari aksi cepat.
-- Pilih rentang tanggal.
-- Lihat total pajak lunas, jumlah lunas/menunggu/void, per jenis hewan, per metode bayar, dan rekonsiliasi QRISGate (pajak, kode unik, total dana diterima, selisih).
+- Buka **Laporan** dari aksi cepat. Ada tiga tab: **Ringkasan**, **Per Acara**,
+  dan **Rekap**.
+- **Ringkasan**: pilih rentang tanggal; lihat total pajak lunas, jumlah
+  lunas/menunggu/void, per jenis hewan, per metode bayar, dan rekonsiliasi
+  QRISGate. Data dihitung dari cache lokal.
+- **Per Acara**: cari/pilih pesta; lihat total lunas, petugas penerima, dan
+  seluruh transaksi (status, metode, waktu bayar). Bisa ekspor PDF/XLSX.
+- **Rekap**: pilih bulanan/tahunan dan tahun; lihat matriks Rambu Solo,
+  Rambu Tuka, dan Belum ditentukan. Tap periode/kategori untuk drill-down
+  daftar acara.
+- Rekap memakai tanggal pembayaran dan zona waktu perangkat. Satu acara bisa
+  muncul di beberapa periode jika pembayarannya tersebar.
+- Per Acara dan Rekap memerlukan koneksi internet.
+- Pemungut/admin dapat mengubah kategori pesta lewat detail pesta; perubahan
+  dicatat di riwayat.
 - Rekonsiliasi hanya menghitung satu pembayaran `PAID` terakhir per transaksi.
 
 ## 5. ADMIN
@@ -305,4 +317,4 @@ Setelah jam benar, kirim ulang event dari dashboard QRISGate. Signature memakai 
 | Belum ada UI penautan pemilik untuk pesta lama | Harus lewat form baru atau database |
 | Ubah tarif masih bisa dilakukan Admin | Spesifikasi menyebut hanya Super Admin |
 | Belum ada UI verifikasi manual pembayaran non-tunai | `MISMATCH` hanya bisa ditangani lewat database |
-| Export laporan dan rekonsiliasi setoran bank belum ada | Baru rekap di layar |
+| Laporan detail/rekap butuh internet | Ringkasan lama tetap jalan dari cache lokal |

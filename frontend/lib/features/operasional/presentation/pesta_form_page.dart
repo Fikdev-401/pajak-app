@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../data/models/pesta_model.dart';
 import '../../../data/repositories/operasional_repository.dart';
 import 'widgets.dart';
 
@@ -29,6 +30,7 @@ class _PestaFormPageState extends State<PestaFormPage> {
   final _catatan = TextEditingController();
 
   DateTime _tanggalAcara = DateTime.now();
+  String? _kategori;
   bool _saving = false;
 
   @override
@@ -63,6 +65,10 @@ class _PestaFormPageState extends State<PestaFormPage> {
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_kategori == null) {
+      showMessage(context, 'Pilih kategori Rambu Solo atau Rambu Tuka.');
+      return;
+    }
     setState(() => _saving = true);
 
     try {
@@ -76,6 +82,7 @@ class _PestaFormPageState extends State<PestaFormPage> {
         kecamatan: _kecamatan.text,
         lembang: _lembang.text,
         noSuratIzin: _noSuratIzin.text,
+        kategori: _kategori!,
         pemilikEmail: _pemilikEmail.text.trim().isEmpty
             ? null
             : _pemilikEmail.text.trim(),
@@ -119,6 +126,27 @@ class _PestaFormPageState extends State<PestaFormPage> {
               controller: _namaPesta,
               decoration: const InputDecoration(labelText: 'Nama pesta'),
               validator: _required,
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _kategori,
+              decoration: const InputDecoration(
+                labelText: 'Kategori adat',
+                helperText: 'Wajib dipilih untuk pesta baru.',
+              ),
+              items: PestaModel.daftarKategori.entries
+                  .map(
+                    (entry) => DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value),
+                    ),
+                  )
+                  .toList(),
+              onChanged: _saving
+                  ? null
+                  : (value) => setState(() => _kategori = value),
+              validator: (value) =>
+                  value == null ? 'Pilih kategori pesta' : null,
             ),
             const SizedBox(height: 12),
             TextFormField(

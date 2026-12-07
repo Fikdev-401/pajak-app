@@ -272,6 +272,114 @@ class _PestaListPageState extends State<PestaListPage> {
     }
   }
 
+  Future<void> _showKategoriDialog(
+    PestaModel pesta,
+    BuildContext sheetContext,
+  ) async {
+    if (pesta.serverId == null) {
+      showMessage(
+        context,
+        'Pesta belum tersinkron ke server. Sambungkan internet lalu coba lagi.',
+      );
+      return;
+    }
+
+    final repository = context.read<OperasionalRepository>();
+    var kategori = pesta.kategori;
+    var saving = false;
+    String? error;
+
+    final changed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Kategori pesta'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Kategori dipakai untuk memisahkan laporan Rambu Solo dan '
+                'Rambu Tuka. Perubahan dicatat.',
+              ),
+              const SizedBox(height: 8),
+              for (final entry in PestaModel.daftarKategori.entries)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(entry.value),
+                  trailing: Icon(
+                    kategori == entry.key
+                        ? Icons.check_circle
+                        : Icons.circle_outlined,
+                    color: kategori == entry.key
+                        ? Theme.of(dialogContext).colorScheme.primary
+                        : null,
+                  ),
+                  onTap: saving
+                      ? null
+                      : () => setDialogState(() => kategori = entry.key),
+                ),
+              if (error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  error!,
+                  style: TextStyle(
+                    color: Theme.of(dialogContext).colorScheme.error,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: saving || kategori == null
+                  ? null
+                  : () async {
+                      setDialogState(() {
+                        saving = true;
+                        error = null;
+                      });
+                      try {
+                        await repository.ubahKategoriPesta(
+                          pesta: pesta,
+                          kategori: kategori!,
+                        );
+                        if (!dialogContext.mounted) return;
+                        Navigator.of(dialogContext).pop(true);
+                      } on ApiException catch (exception) {
+                        if (!dialogContext.mounted) return;
+                        setDialogState(() {
+                          saving = false;
+                          error = exception.message;
+                        });
+                      }
+                    },
+              child: saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (changed == true && mounted) {
+      if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+      showMessage(context, 'Kategori pesta diperbarui.');
+      _load();
+    }
+  }
+
   void _openDetail(PestaModel pesta, {required bool canCreate}) {
     showModalBottomSheet<void>(
       context: context,
@@ -300,6 +408,7 @@ class _PestaListPageState extends State<PestaListPage> {
               value: '${pesta.lembang}, ${pesta.kecamatan}',
             ),
             InfoRow(label: 'Surat izin', value: pesta.noSuratIzin),
+            InfoRow(label: 'Kategori', value: pesta.kategoriLabel),
             if (canCreate)
               InfoRow(
                 label: 'Akun pemilik',
@@ -321,6 +430,12 @@ class _PestaListPageState extends State<PestaListPage> {
               InfoRow(label: 'Catatan', value: pesta.catatan!),
             const SizedBox(height: 16),
             if (canCreate) ...[
+              OutlinedButton.icon(
+                onPressed: () => _showKategoriDialog(pesta, sheetContext),
+                icon: const Icon(Icons.category_outlined),
+                label: const Text('Ubah kategori pesta'),
+              ),
+              const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: () => _showLinkOwnerDialog(pesta, sheetContext),
                 icon: const Icon(Icons.person_add_alt_1_outlined),
@@ -454,11 +569,23 @@ class _PestaCard extends StatelessWidget {
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        CountPill(
-                          icon: Icons.receipt_long_outlined,
-                          label: '${pesta.jumlahTransaksi} transaksi',
+                        Expanded(
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              CountPill(
+                                icon: Icons.category_outlined,
+                                label: pesta.kategoriLabel,
+                              ),
+                              CountPill(
+                                icon: Icons.receipt_long_outlined,
+                                label: '${pesta.jumlahTransaksi} transaksi',
+                              ),
+                            ],
+                          ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 8),
                         Icon(
                           Icons.arrow_forward_ios_rounded,
                           size: 13,

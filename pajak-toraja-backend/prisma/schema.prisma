@@ -30,6 +30,24 @@ model User {
   orders Order[]
   wilayah UserWilayah[]
   pestaDimiliki Pesta[] @relation("PemilikPesta")
+  transaksiDicatat Transaksi[] @relation("PetugasTransaksi")
+  kategoriLog PestaKategoriLog[] @relation("KategoriLogOleh")
+}
+
+/// Jejak perubahan kategori pesta agar laporan bisa diaudit.
+model PestaKategoriLog {
+  id        Int      @id @default(autoincrement())
+  pestaId   Int      @map("pesta_id")
+  dari      String?  @db.VarChar(32)
+  ke        String   @db.VarChar(32)
+  oleh      Int?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  pesta Pesta @relation(fields: [pestaId], references: [id], onDelete: Cascade)
+  user  User? @relation("KategoriLogOleh", fields: [oleh], references: [id])
+
+  @@index([pestaId])
+  @@map("pesta_kategori_log")
 }
 
 /// Penugasan kecamatan untuk role OPD (bisa lebih dari satu).
@@ -71,15 +89,19 @@ model Pesta {
   noSuratIzin    String      @unique @map("no_surat_izin")
   ditujukanUntuk String?     @map("ditujukan_untuk")
   catatan        String?     @db.Text
+  /// RAMBU_SOLO | RAMBU_TUKA. NULL berarti belum ditentukan (data lama).
+  kategori       String?     @db.VarChar(32)
   pemilikUserId  Int?        @map("pemilik_user_id")
   createdBy      Int?        @map("created_by")
   createdAt      DateTime    @default(now()) @map("created_at")
   updatedAt      DateTime    @updatedAt @map("updated_at")
   transaksi      Transaksi[]
   pemilik        User?       @relation("PemilikPesta", fields: [pemilikUserId], references: [id])
+  kategoriLog    PestaKategoriLog[]
 
   @@index([tanggalAcara])
   @@index([pemilikUserId])
+  @@index([kategori])
   @@map("pesta")
 }
 
@@ -101,11 +123,13 @@ model Transaksi {
   createdAt  DateTime  @default(now()) @map("created_at")
   updatedAt  DateTime  @updatedAt @map("updated_at")
 
-  pesta Pesta @relation(fields: [pestaId], references: [id])
+  pesta   Pesta @relation(fields: [pestaId], references: [id])
+  petugas User  @relation("PetugasTransaksi", fields: [petugasId], references: [id])
 
   @@index([status])
   @@index([createdAt])
   @@index([gatewayRef])
+  @@index([petugasId])
   @@map("transaksi")
 }
 

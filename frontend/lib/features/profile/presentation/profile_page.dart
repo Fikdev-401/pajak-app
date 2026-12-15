@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../data/models/user_model.dart';
+import '../../../shared/widgets/katongkonan_chrome.dart';
 import '../../../shared/widgets/user_avatar.dart';
 import '../../auth/bloc/auth_bloc.dart';
 import '../../auth/bloc/auth_state.dart';
@@ -12,178 +15,223 @@ import 'change_password_page.dart';
 import 'edit_profile_page.dart';
 
 class ProfilePage extends StatelessWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({super.key, this.showBack = false});
+
+  final bool showBack;
 
   @override
   Widget build(BuildContext context) {
-    return BlocListener<ProfileBloc, ProfileState>(
-      listenWhen: (previous, current) =>
-          previous.user != current.user || previous.message != current.message,
-      listener: (context, state) {
-        final user = state.user;
-        if (user != null) {
-          // Sinkronkan data terbaru ke AuthBloc (dipakai AppBar & navigasi admin).
-          context.read<AuthBloc>().add(AuthUserUpdated(user));
-        }
+    return Scaffold(
+      backgroundColor: AppTheme.iceCanvas,
+      body: Column(
+        children: [
+          KatongkonanPageHeader(
+            title: 'Profil Akun',
+            subtitle: 'Informasi Pengguna & Keamanan',
+            icon: Icons.person_rounded,
+            showBack: showBack,
+          ),
+          Expanded(
+            child: BlocListener<ProfileBloc, ProfileState>(
+              listenWhen: (previous, current) =>
+                  previous.user != current.user ||
+                  previous.message != current.message,
+              listener: (context, state) {
+                final user = state.user;
+                if (user != null) {
+                  // Sinkronkan data terbaru ke AuthBloc (dipakai header & navigasi admin).
+                  context.read<AuthBloc>().add(AuthUserUpdated(user));
+                }
 
-        final message = state.message;
-        if (message != null) {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(message)));
-          context.read<ProfileBloc>().add(const ProfileMessageConsumed());
-        }
-      },
-      child: BlocBuilder<ProfileBloc, ProfileState>(
-        builder: (context, state) {
-          final user =
-              state.user ??
-              context.select<AuthBloc, UserModel?>((bloc) => bloc.state.user);
+                final message = state.message;
+                if (message != null) {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(SnackBar(content: Text(message)));
+                  context.read<ProfileBloc>().add(
+                    const ProfileMessageConsumed(),
+                  );
+                }
+              },
+              child: BlocBuilder<ProfileBloc, ProfileState>(
+                builder: (context, state) {
+                  final user =
+                      state.user ??
+                      context.select<AuthBloc, UserModel?>(
+                        (bloc) => bloc.state.user,
+                      );
 
-          if (user == null) {
-            if (state.status == ProfileStatus.loading) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            return _ErrorView(
-              message: state.error ?? 'Data profil belum tersedia.',
-              onRetry: () =>
-                  context.read<ProfileBloc>().add(const ProfileRequested()),
-            );
-          }
-
-          final isSaving = state.isSaving;
-
-          return RefreshIndicator(
-            onRefresh: () async =>
-                context.read<ProfileBloc>().add(const ProfileRequested()),
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                _ProfileHeader(user: user),
-                const SizedBox(height: 16),
-                _SectionCard(
-                  title: 'Informasi Akun',
-                  children: [
-                    _InfoRow(
-                      icon: Icons.email_outlined,
-                      label: 'Email',
-                      value: user.email,
-                    ),
-                    _InfoRow(
-                      icon: Icons.phone_outlined,
-                      label: 'Telepon',
-                      value: (user.phone?.trim().isNotEmpty ?? false)
-                          ? user.phone!
-                          : '-',
-                    ),
-                    _InfoRow(
-                      icon: Icons.badge_outlined,
-                      label: 'Peran',
-                      value: user.role,
-                    ),
-                    _InfoRow(
-                      icon: Icons.verified_user_outlined,
-                      label: 'Status',
-                      value: user.status,
-                    ),
-                    _InfoRow(
-                      icon: Icons.mark_email_read_outlined,
-                      label: 'Verifikasi email',
-                      value: user.isVerified ? 'Terverifikasi' : 'Belum',
-                    ),
-                    _InfoRow(
-                      icon: Icons.calendar_today_outlined,
-                      label: 'Terdaftar',
-                      value: _formatDate(user.createdAt),
-                    ),
-                    if (user.totalSpent != null)
-                      _InfoRow(
-                        icon: Icons.payments_outlined,
-                        label: 'Total pengeluaran',
-                        value: _formatCurrency(user.totalSpent!),
+                  if (user == null) {
+                    if (state.status == ProfileStatus.loading) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    return _ErrorView(
+                      message: state.error ?? 'Data profil belum tersedia.',
+                      onRetry: () => context.read<ProfileBloc>().add(
+                        const ProfileRequested(),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                _SectionCard(
-                  title: 'Notifikasi',
-                  children: [
-                    SwitchListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                      secondary: const Icon(Icons.campaign_outlined),
-                      title: const Text('Info & pembaruan'),
-                      subtitle: const Text(
-                        'Kirim kabar terbaru lewat notifikasi.',
-                      ),
-                      value: user.notificationUpdates,
-                      onChanged: isSaving
-                          ? null
-                          : (value) => _toggleNotification(
-                              context,
-                              user,
-                              updates: value,
-                              orders: user.notificationOrders,
-                            ),
+                    );
+                  }
+
+                  final isSaving = state.isSaving;
+
+                  return RefreshIndicator(
+                    onRefresh: () async => context.read<ProfileBloc>().add(
+                      const ProfileRequested(),
                     ),
-                    Divider(height: 1, color: Theme.of(context).dividerColor),
-                    SwitchListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                      secondary: const Icon(Icons.receipt_long_outlined),
-                      title: const Text('Status pesanan'),
-                      subtitle: const Text('Kirim notifikasi terkait pesanan.'),
-                      value: user.notificationOrders,
-                      onChanged: isSaving
-                          ? null
-                          : (value) => _toggleNotification(
-                              context,
-                              user,
-                              updates: user.notificationUpdates,
-                              orders: value,
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                      children: [
+                        _ProfileHeader(user: user),
+                        const SizedBox(height: 14),
+                        _SectionCard(
+                          title: 'Informasi Akun',
+                          children: [
+                            _InfoRow(
+                              icon: Icons.email_outlined,
+                              label: 'Email',
+                              value: user.email,
                             ),
+                            _InfoRow(
+                              icon: Icons.phone_outlined,
+                              label: 'Telepon',
+                              value: (user.phone?.trim().isNotEmpty ?? false)
+                                  ? user.phone!
+                                  : '-',
+                            ),
+                            _InfoRow(
+                              icon: Icons.badge_outlined,
+                              label: 'Peran',
+                              value: user.role,
+                            ),
+                            if (user.isOpd && user.wilayah.isNotEmpty)
+                              _InfoRow(
+                                icon: Icons.map_outlined,
+                                label: 'Wilayah Tugas',
+                                value: user.wilayah.join(', '),
+                              ),
+                            _InfoRow(
+                              icon: Icons.verified_user_outlined,
+                              label: 'Status',
+                              value: user.status,
+                            ),
+                            _InfoRow(
+                              icon: Icons.mark_email_read_outlined,
+                              label: 'Verifikasi email',
+                              value: user.isVerified
+                                  ? 'Terverifikasi'
+                                  : 'Belum',
+                            ),
+                            _InfoRow(
+                              icon: Icons.calendar_today_outlined,
+                              label: 'Terdaftar',
+                              value: formatTanggal(user.createdAt),
+                            ),
+                            if (user.totalSpent != null)
+                              _InfoRow(
+                                icon: Icons.payments_outlined,
+                                label: 'Total Kontribusi Pajak',
+                                value: formatRupiah(user.totalSpent!),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _SectionCard(
+                          title: 'Notifikasi',
+                          children: [
+                            SwitchListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                              secondary: const Icon(
+                                Icons.campaign_outlined,
+                                color: AppTheme.royalBlue,
+                              ),
+                              title: const Text('Info & pembaruan'),
+                              subtitle: const Text(
+                                'Kirim kabar terbaru lewat notifikasi.',
+                              ),
+                              value: user.notificationUpdates,
+                              onChanged: isSaving
+                                  ? null
+                                  : (value) => _toggleNotification(
+                                      context,
+                                      user,
+                                      updates: value,
+                                      orders: user.notificationOrders,
+                                    ),
+                            ),
+                            const Divider(height: 1, color: AppTheme.line),
+                            SwitchListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                              secondary: const Icon(
+                                Icons.receipt_long_outlined,
+                                color: AppTheme.royalBlue,
+                              ),
+                              title: const Text('Notifikasi Transaksi Pajak'),
+                              subtitle: const Text(
+                                'Kirim pembaruan status pembayaran pajak.',
+                              ),
+                              value: user.notificationOrders,
+                              onChanged: isSaving
+                                  ? null
+                                  : (value) => _toggleNotification(
+                                      context,
+                                      user,
+                                      updates: user.notificationUpdates,
+                                      orders: value,
+                                    ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                        FilledButton.icon(
+                          onPressed: isSaving
+                              ? null
+                              : () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => EditProfilePage(user: user),
+                                  ),
+                                ),
+                          icon: const Icon(Icons.edit_outlined),
+                          label: const Text('Edit Profil'),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: isSaving
+                              ? null
+                              : () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => ChangeEmailPage(
+                                      currentEmail: user.email,
+                                    ),
+                                  ),
+                                ),
+                          icon: const Icon(Icons.alternate_email),
+                          label: const Text('Ganti Email'),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: isSaving
+                              ? null
+                              : () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const ChangePasswordPage(),
+                                  ),
+                                ),
+                          icon: const Icon(Icons.lock_reset_outlined),
+                          label: const Text('Ubah Password'),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                FilledButton.icon(
-                  onPressed: isSaving
-                      ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => EditProfilePage(user: user),
-                          ),
-                        ),
-                  icon: const Icon(Icons.edit_outlined),
-                  label: const Text('Edit Profil'),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: isSaving
-                      ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) =>
-                                ChangeEmailPage(currentEmail: user.email),
-                          ),
-                        ),
-                  icon: const Icon(Icons.alternate_email),
-                  label: const Text('Ganti Email'),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: isSaving
-                      ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const ChangePasswordPage(),
-                          ),
-                        ),
-                  icon: const Icon(Icons.lock_reset_outlined),
-                  label: const Text('Ubah Password'),
-                ),
-              ],
+                  );
+                },
+              ),
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }
@@ -215,18 +263,23 @@ class _ProfileHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
 
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFFF3E9), Color(0xFFFFFAF6)],
-        ),
+        gradient: AppTheme.headerGradient,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: scheme.outlineVariant),
+        border: Border.all(
+          color: AppTheme.gold.withValues(alpha: 0.45),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.royalBlueDeep.withValues(alpha: 0.22),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -237,7 +290,8 @@ class _ProfileHeader extends StatelessWidget {
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: scheme.primary, width: 2),
+                  color: Colors.white.withValues(alpha: 0.14),
+                  border: Border.all(color: AppTheme.gold, width: 2.2),
                 ),
                 child: UserAvatar(user: user, radius: 30),
               ),
@@ -249,6 +303,7 @@ class _ProfileHeader extends StatelessWidget {
                     Text(
                       user.displayName,
                       style: theme.textTheme.titleLarge?.copyWith(
+                        color: Colors.white,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.3,
                       ),
@@ -258,7 +313,7 @@ class _ProfileHeader extends StatelessWidget {
                     Text(
                       user.email,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                        color: const Color(0xFFD6E6FF),
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -267,25 +322,31 @@ class _ProfileHeader extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
               _Badge(
                 label: user.role,
-                background: scheme.primary,
-                foreground: Colors.white,
+                background: AppTheme.gold,
+                foreground: AppTheme.ink,
               ),
               _Badge(
                 label: user.isVerified ? 'Terverifikasi' : 'Belum verifikasi',
                 background: user.isVerified
-                    ? scheme.primaryContainer
-                    : scheme.errorContainer,
+                    ? AppTheme.successSoft
+                    : AppTheme.dangerSoft,
                 foreground: user.isVerified
-                    ? scheme.onPrimaryContainer
-                    : scheme.onErrorContainer,
+                    ? AppTheme.success
+                    : AppTheme.danger,
               ),
+              if (user.isOpd && user.wilayah.isNotEmpty)
+                _Badge(
+                  label: 'Wilayah: ${user.wilayah.join(', ')}',
+                  background: Colors.white.withValues(alpha: 0.16),
+                  foreground: Colors.white,
+                ),
             ],
           ),
         ],
@@ -302,22 +363,50 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: Theme.of(
-                context,
-              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            ...children,
-          ],
-        ),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      decoration: BoxDecoration(
+        color: AppTheme.canvas,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.line),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.royalBlue.withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 3.5,
+                height: 16,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [AppTheme.royalBlue, AppTheme.gold],
+                  ),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: AppTheme.ink,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ...children,
+        ],
       ),
     );
   }
@@ -342,21 +431,23 @@ class _InfoRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: theme.colorScheme.onSurfaceVariant),
+          Icon(icon, size: 19, color: AppTheme.royalBlue),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               label,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: AppTheme.muted,
               ),
             ),
           ),
+          const SizedBox(width: 8),
           Flexible(
             child: Text(
               value,
               textAlign: TextAlign.end,
               style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppTheme.ink,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -390,7 +481,7 @@ class _Badge extends StatelessWidget {
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
           color: foreground,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -411,44 +502,35 @@ class _ErrorView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off_outlined, size: 48),
-            const SizedBox(height: 12),
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: 16),
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: AppTheme.dangerSoft,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: AppTheme.danger.withValues(alpha: 0.2),
+                ),
+              ),
+              child: const Icon(
+                Icons.cloud_off_outlined,
+                size: 30,
+                color: AppTheme.danger,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppTheme.muted),
+            ),
+            const SizedBox(height: 18),
             FilledButton(onPressed: onRetry, child: const Text('Coba lagi')),
           ],
         ),
       ),
     );
   }
-}
-
-String _formatDate(DateTime? date) {
-  if (date == null) return '-';
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'Mei',
-    'Jun',
-    'Jul',
-    'Agu',
-    'Sep',
-    'Okt',
-    'Nov',
-    'Des',
-  ];
-  final local = date.toLocal();
-  return '${local.day} ${months[local.month - 1]} ${local.year}';
-}
-
-String _formatCurrency(double value) {
-  final digits = value.round().abs().toString();
-  final buffer = StringBuffer();
-  for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write('.');
-    buffer.write(digits[i]);
-  }
-  return 'Rp ${buffer.toString()}';
 }

@@ -2,9 +2,13 @@ import 'package:excel/excel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pajak_toraja/data/models/laporan_acara_model.dart';
 import 'package:pajak_toraja/data/models/laporan_rekap_model.dart';
+import 'package:pajak_toraja/data/models/rekap_kecamatan_model.dart';
+import 'package:pajak_toraja/data/models/rekap_penyetor_model.dart';
+import 'package:pajak_toraja/data/models/transaksi_model.dart';
 import 'package:pajak_toraja/features/operasional/services/laporan_export_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   final acara = LaporanAcaraModel.fromJson({
     'pesta': {
       'id': 7,
@@ -201,5 +205,111 @@ void main() {
     final excel = Excel.decodeBytes(xlsx);
     expect(excel.tables.containsKey('Rekap'), isTrue);
     expect(excel.tables.containsKey('Rincian Acara'), isTrue);
+  });
+
+  test('bukti pembayaran menghasilkan PDF valid', () async {
+    final trx = TransaksiModel.fromJson({
+      'id': 1,
+      'kodeStruk': 'PPTH-20261207-0001',
+      'pestaId': 7,
+      'jenisHewan': 'BABI',
+      'nominal': 250000,
+      'biayaAdmin': 9500,
+      'totalBayar': 259500,
+      'metode': 'TUNAI',
+      'status': 'LUNAS',
+      'paidAt': '2026-12-07T03:00:00.000Z',
+      'createdAt': '2026-12-07T03:00:00.000Z',
+      'wajibPajakNama': 'Andarias Duma',
+      'yangDituju': 'Ekawanto Saba',
+      'untukKeperluan': "Petua' ke Tobalu",
+      'petugasNama': 'Marta Saliding',
+      'pesta': {
+        'namaPesta': "Rambu Solo' Almarhuma Ibu Elisabeth",
+        'alamat': 'Tongkonan Bamba',
+        'lembang': 'Kel. Buntu Masakke',
+        'kecamatan': "Kec. Sanggala'",
+      },
+    });
+
+    final pdf = await LaporanExportService.pdfBuktiPembayaranBytes(trx);
+    expect(pdf.length, greaterThan(1000));
+    expect(String.fromCharCodes(pdf.take(4)), '%PDF');
+  });
+
+  test('rekap kecamatan menghasilkan PDF valid', () async {
+    final rekapKec = RekapKecamatanModel.fromJson({
+      'kecamatanList': ['Sanggalla'],
+      'selectedKecamatan': 'Sanggalla',
+      'ringkasan': {
+        'rambuSoloPesta': 12,
+        'rambuSoloNominal': 120000000,
+        'rambuTukaPesta': 10,
+        'rambuTukaNominal': 60000000,
+        'kerbauPesta': 12,
+        'kerbauCount': 12,
+        'kerbauNominal': 120000000,
+        'babiPesta': 10,
+        'babiCount': 10,
+        'babiNominal': 60000000,
+        'totalPesta': 22,
+        'totalPenerimaan': 180000000,
+      },
+      'items': [
+        {
+          'no': 1,
+          'pestaId': 1,
+          'tanggal': '2026-11-02T00:00:00.000Z',
+          'namaPesta': "Rambu Solo' Almarhum Anton",
+          'kategori': 'RAMBU_SOLO',
+          'kecamatan': 'Sanggalla',
+          'jenisTangkeanSura': 'Kerbau',
+          'nilaiPajak': 5000000,
+          'keterangan': 'Adat',
+        },
+      ],
+    });
+
+    final pdf = await LaporanExportService.pdfRekapKecamatanBytes(
+      rekapKec,
+      periodeLabel: 'November 2026',
+    );
+    expect(pdf.length, greaterThan(1000));
+    expect(String.fromCharCodes(pdf.take(4)), '%PDF');
+  });
+
+  test('rekap penyetor menghasilkan PDF valid', () async {
+    final rekapPenyetor = RekapPenyetorModel.fromJson({
+      'ringkasan': {
+        'kerbauCount': 8,
+        'kerbauTarif': 350000,
+        'kerbauTotal': 2800000,
+        'babiCount': 7,
+        'babiTarif': 250000,
+        'babiTotal': 1750000,
+        'totalTransaksi': 15,
+        'totalPenerimaan': 4550000,
+      },
+      'items': [
+        {
+          'no': 1,
+          'transaksiId': 1,
+          'kodeStruk': 'TRX-001',
+          'tanggal': '2026-12-01T00:00:00.000Z',
+          'namaPenyetor': 'Yohanes Tandi',
+          'jenisTangkeanSura': 'Kerbau',
+          'tarifPajak': 350000,
+          'nilaiPajak': 350000,
+          'keterangan': "Rambu Solo'",
+        },
+      ],
+    });
+
+    final pdf = await LaporanExportService.pdfRekapPenyetorBytes(
+      rekapPenyetor,
+      periodeLabel: '01/12/2026 - 31/12/2026',
+    );
+    expect(pdf.length, greaterThan(1000));
+    expect(String.fromCharCodes(pdf.take(4)), '%PDF');
   });
 }

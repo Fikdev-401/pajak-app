@@ -29,6 +29,29 @@ String formatTanggal(DateTime? date) {
   return '${local.day} ${_bulan[local.month - 1]} ${local.year}';
 }
 
+String formatRentangTanggal(DateTime? mulai, DateTime? selesai) {
+  if (mulai == null && selesai == null) return '-';
+  if (mulai == null) return formatTanggal(selesai);
+  if (selesai == null) return formatTanggal(mulai);
+  final start = mulai.toLocal();
+  final end = selesai.toLocal();
+  if (start.year == end.year &&
+      start.month == end.month &&
+      start.day == end.day) {
+    return formatTanggal(mulai);
+  }
+  return '${formatTanggal(mulai)} – ${formatTanggal(selesai)}';
+}
+
+int hitungHariRentang(DateTime mulai, DateTime selesai) {
+  final m = mulai.toLocal();
+  final s = selesai.toLocal();
+  final start = DateTime(m.year, m.month, m.day);
+  final end = DateTime(s.year, s.month, s.day);
+  final diff = end.difference(start);
+  return diff.inDays < 0 ? 1 : diff.inDays + 1;
+}
+
 String formatTanggalJam(DateTime? date) {
   if (date == null) return '-';
   final local = date.toLocal();

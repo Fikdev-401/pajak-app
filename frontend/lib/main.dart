@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import 'app.dart';
 import 'core/network/api_client.dart';
+import 'core/storage/app_settings_storage.dart';
 import 'core/storage/token_storage.dart';
 import 'core/sync/sync_service.dart';
 import 'data/local/app_database.dart';
@@ -36,6 +37,9 @@ Future<void> main() async {
 
   final tokenStorage = TokenStorage();
   await tokenStorage.init();
+
+  final settingsStorage = AppSettingsStorage();
+  await settingsStorage.init();
 
   // Pulihkan pengguna terakhir agar profil & data cache langsung tersedia.
   final cachedUser = tokenStorage.cachedUser;
@@ -82,8 +86,13 @@ Future<void> main() async {
   authBloc.add(const AuthStarted());
 
   runApp(
-    ChangeNotifierProvider<SyncService>.value(
-      value: syncService,
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<SyncService>.value(value: syncService),
+        ChangeNotifierProvider<AppSettingsStorage>.value(
+          value: settingsStorage,
+        ),
+      ],
       child: MultiRepositoryProvider(
         providers: [
           RepositoryProvider<AuthRepository>.value(value: authRepository),

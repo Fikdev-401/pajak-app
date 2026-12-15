@@ -5,10 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/models/pembayaran_model.dart';
 import '../../../data/models/transaksi_model.dart';
 import '../../../data/repositories/operasional_repository.dart';
+import '../../../shared/widgets/katongkonan_chrome.dart';
+import '../../../shared/widgets/katongkonan_vectors.dart';
 import '../../../shared/widgets/qr_code_view.dart';
 import 'struk_page.dart';
 import 'widgets.dart';
@@ -154,44 +157,59 @@ class _PembayaranQrisPageState extends State<PembayaranQrisPage> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Pembayaran')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? ErrorRetry(message: _error!, onRetry: _buatSesi)
-          : _pembayaran == null
-          ? const EmptyState(message: 'Sesi pembayaran tidak tersedia.')
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                _Ringkasan(transaksi: widget.transaksi),
-                const SizedBox(height: 12),
-                if (_pembayaran!.isPaid)
-                  _KartuLunas(onLihatStruk: _bukaStruk)
-                else if (_pembayaran!.isClosed)
-                  _KartuKedaluwarsa(
-                    status: _pembayaran!.status,
-                    onSesiBaru: _creating ? null : _buatSesi,
+      backgroundColor: AppTheme.iceCanvas,
+      body: Column(
+        children: [
+          const KatongkonanPageHeader(
+            title: 'Pembayaran QRIS',
+            subtitle: 'QRISGate Dinamis',
+            icon: Icons.qr_code_2_rounded,
+            showBack: true,
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                ? ErrorRetry(message: _error!, onRetry: _buatSesi)
+                : _pembayaran == null
+                ? const EmptyState(
+                    icon: Icons.qr_code_2_rounded,
+                    message: 'Sesi pembayaran tidak tersedia.',
                   )
-                else
-                  _KartuQr(
-                    pembayaran: _pembayaran!,
-                    countdown: _hitungMundur,
-                    onCreate: _salin,
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                    children: [
+                      _Ringkasan(transaksi: widget.transaksi),
+                      const SizedBox(height: 12),
+                      if (_pembayaran!.isPaid)
+                        _KartuLunas(onLihatStruk: _bukaStruk)
+                      else if (_pembayaran!.isClosed)
+                        _KartuKedaluwarsa(
+                          status: _pembayaran!.status,
+                          onSesiBaru: _creating ? null : _buatSesi,
+                        )
+                      else
+                        _KartuQr(
+                          pembayaran: _pembayaran!,
+                          countdown: _hitungMundur,
+                          onCopy: _salin,
+                        ),
+                      const SizedBox(height: 14),
+                      _CatatanNominal(pembayaran: _pembayaran!),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Status diperbarui otomatis setiap '
+                        '$_pollSetiapDetik detik.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppTheme.muted,
+                        ),
+                      ),
+                    ],
                   ),
-                const SizedBox(height: 16),
-                _CatatanNominal(pembayaran: _pembayaran!),
-                const SizedBox(height: 12),
-                Text(
-                  'Status diperbarui otomatis setiap '
-                  '$_pollSetiapDetik detik.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -203,30 +221,81 @@ class _Ringkasan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              transaksi.namaPesta ?? 'Pajak potong hewan',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              'Struk ${transaksi.kodeStruk}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 12),
-            InfoRow(label: 'Jenis hewan', value: transaksi.jenisHewan),
-            InfoRow(label: 'Metode', value: transaksi.metode),
-          ],
+    final theme = Theme.of(context);
+    final isKerbau = transaksi.jenisHewan.toUpperCase() == 'KERBAU';
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppTheme.skyTint, AppTheme.canvas],
         ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.line),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.royalBlue.withValues(alpha: 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: AppTheme.canvas,
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(
+                    color: AppTheme.royalBlue.withValues(alpha: 0.18),
+                  ),
+                ),
+                child: Center(
+                  child: isKerbau
+                      ? const BuffaloIcon(size: 24, color: AppTheme.royalBlue)
+                      : const PigIcon(size: 24, color: AppTheme.royalBlue),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      transaksi.namaPesta ?? 'Pajak potong hewan',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: AppTheme.ink,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Struk ${transaksi.kodeStruk}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppTheme.royalBlueDeep,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: AppTheme.line),
+          const SizedBox(height: 6),
+          InfoRow(label: 'Jenis hewan', value: transaksi.jenisTangkeanLabel),
+          InfoRow(label: 'Metode', value: transaksi.metode),
+        ],
       ),
     );
   }
@@ -236,12 +305,12 @@ class _KartuQr extends StatelessWidget {
   const _KartuQr({
     required this.pembayaran,
     required this.countdown,
-    required this.onCreate,
+    required this.onCopy,
   });
 
   final PembayaranModel pembayaran;
   final String countdown;
-  final Future<void> Function(String text, String pesan) onCreate;
+  final Future<void> Function(String text, String pesan) onCopy;
 
   @override
   Widget build(BuildContext context) {
@@ -249,122 +318,167 @@ class _KartuQr extends StatelessWidget {
     final qrString = pembayaran.qrString;
     final checkoutUrl = pembayaran.checkoutUrl;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            Text(
-              formatRupiah(pembayaran.totalDibayar),
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppTheme.canvas,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppTheme.line),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.royalBlue.withValues(alpha: 0.08),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Text(
+            formatRupiah(pembayaran.totalDibayar),
+            style: theme.textTheme.headlineSmall?.copyWith(
+              color: AppTheme.royalBlueDeep,
+              fontWeight: FontWeight.w800,
             ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Total yang harus dibayar',
+            style: theme.textTheme.bodySmall?.copyWith(color: AppTheme.muted),
+          ),
+          if (pembayaran.uniqueCode != null && pembayaran.uniqueCode! > 0) ...[
+            const SizedBox(height: 4),
             Text(
-              'Total yang harus dibayar',
+              'Pajak ${formatRupiah(pembayaran.baseAmount)} + kode unik '
+              '${formatRupiah(pembayaran.uniqueCode!)}',
+              textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: AppTheme.royalBlue,
+                fontWeight: FontWeight.w600,
               ),
             ),
-            if (pembayaran.uniqueCode != null &&
-                pembayaran.uniqueCode! > 0) ...[
-              const SizedBox(height: 4),
-              Text(
-                'Pajak ${formatRupiah(pembayaran.baseAmount)} + kode unik '
-                '${formatRupiah(pembayaran.uniqueCode!)}',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+          ],
+          const SizedBox(height: 18),
+          if (qrString != null && qrString.isNotEmpty) ...[
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppTheme.royalBlue, AppTheme.gold],
                 ),
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppTheme.royalBlue.withValues(alpha: 0.14),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
               ),
-            ],
-            const SizedBox(height: 16),
-            if (qrString != null && qrString.isNotEmpty) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
+              child: Container(
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(15),
                 ),
-                child: QrCodeView(data: qrString, size: 220),
+                child: QrCodeView(data: qrString, size: 216),
               ),
-              const SizedBox(height: 8),
-              Text(
-                'Pindai dengan aplikasi e-wallet / mobile banking.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall,
-              ),
-            ] else
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  border: Border.all(color: theme.colorScheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(12),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Pindai dengan aplikasi e-wallet / mobile banking.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(color: AppTheme.muted),
+            ),
+          ] else
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: AppTheme.skyTint,
+                border: Border.all(
+                  color: AppTheme.royalBlue.withValues(alpha: 0.25),
                 ),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.qr_code_2,
-                      size: 72,
-                      color: theme.colorScheme.onSurface,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                children: [
+                  const Icon(
+                    Icons.qr_code_2_rounded,
+                    size: 72,
+                    color: AppTheme.royalBlue,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    checkoutUrl ??
+                        'Gateway tidak mengembalikan QR. Buka tautan '
+                            'pembayaran dari aplikasi.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppTheme.ink,
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      checkoutUrl ??
-                          'Gateway tidak mengembalikan QR. Buka tautan '
-                              'pembayaran dari aplikasi.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(
+              color: AppTheme.warningSoft,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: AppTheme.gold.withValues(alpha: 0.7)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
+                const Icon(
                   Icons.timer_outlined,
-                  size: 18,
-                  color: theme.colorScheme.onSurfaceVariant,
+                  size: 17,
+                  color: AppTheme.warning,
                 ),
                 const SizedBox(width: 6),
                 Text(
                   'Berlaku $countdown',
                   style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
+                    color: AppTheme.warning,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Instruksi QRISGate berumur ±15 menit. Bila kedaluwarsa, buat '
-              'sesi pembayaran baru.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (qrString != null && qrString.isNotEmpty)
-              OutlinedButton.icon(
-                onPressed: () => onCreate(
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Instruksi QRISGate berumur ±15 menit. Bila kedaluwarsa, buat '
+            'sesi pembayaran baru.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(color: AppTheme.muted),
+          ),
+          const SizedBox(height: 12),
+          if (qrString != null && qrString.isNotEmpty)
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => onCopy(
                   qrString,
                   'Payload QR disalin. Tempel ke aplikasi pembayaran lain.',
                 ),
                 icon: const Icon(Icons.copy_all_outlined),
                 label: const Text('Salin payload QR'),
               ),
-            if (checkoutUrl != null && checkoutUrl.isNotEmpty)
-              TextButton.icon(
-                onPressed: () =>
-                    onCreate(checkoutUrl, 'Tautan pembayaran disalin.'),
-                icon: const Icon(Icons.link),
-                label: const Text('Salin tautan pembayaran'),
-              ),
+            ),
+          if (checkoutUrl != null && checkoutUrl.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            TextButton.icon(
+              onPressed: () =>
+                  onCopy(checkoutUrl, 'Tautan pembayaran disalin.'),
+              icon: const Icon(Icons.link_rounded),
+              label: const Text('Salin tautan pembayaran'),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -378,41 +492,59 @@ class _KartuLunas extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      color: theme.colorScheme.primaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            Icon(
-              Icons.check_circle_outline,
-              size: 48,
-              color: theme.colorScheme.onPrimaryContainer,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Pembayaran diterima',
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: theme.colorScheme.onPrimaryContainer,
-                fontWeight: FontWeight.bold,
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppTheme.successSoft,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.success.withValues(alpha: 0.32)),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: AppTheme.success.withValues(alpha: 0.25),
               ),
             ),
-            const SizedBox(height: 4),
-            Text(
-              'Transaksi sudah lunas. Struk resmi bisa dibuka.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onPrimaryContainer,
-              ),
+            child: const Icon(
+              Icons.check_circle_rounded,
+              size: 36,
+              color: AppTheme.success,
             ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Pembayaran diterima',
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: AppTheme.success,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Transaksi sudah lunas. Struk resmi bisa dibuka.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(color: AppTheme.success),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTheme.success,
+                foregroundColor: Colors.white,
+              ),
               onPressed: onLihatStruk,
-              icon: const Icon(Icons.receipt_long_outlined),
+              icon: const Icon(Icons.receipt_long_rounded),
               label: const Text('Lihat struk'),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -441,33 +573,50 @@ class _KartuKedaluwarsa extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      color: theme.colorScheme.tertiaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            Icon(
-              Icons.hourglass_disabled_outlined,
-              size: 44,
-              color: theme.colorScheme.onTertiaryContainer,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _label,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onTertiaryContainer,
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppTheme.warningSoft,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.warning.withValues(alpha: 0.32)),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: AppTheme.warning.withValues(alpha: 0.25),
               ),
             ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
+            child: const Icon(
+              Icons.hourglass_disabled_rounded,
+              size: 30,
+              color: AppTheme.warning,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            _label,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: AppTheme.warning,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
               onPressed: onSesiBaru,
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(Icons.refresh_rounded),
               label: const Text('Buat sesi baru'),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -484,16 +633,17 @@ class _CatatanNominal extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        color: AppTheme.skyTint,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.line),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.info_outline,
+          const Icon(
+            Icons.info_outline_rounded,
             size: 18,
-            color: theme.colorScheme.onSurfaceVariant,
+            color: AppTheme.royalBlue,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -503,7 +653,7 @@ class _CatatanNominal extends StatelessWidget {
               '${formatRupiah(pembayaran.uniqueCode ?? 0)} adalah bagian dari '
               'total transfer dan bukan kelebihan bayar.',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: AppTheme.royalBlueDeep,
               ),
             ),
           ),

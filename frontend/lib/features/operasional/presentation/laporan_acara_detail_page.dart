@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/models/laporan_acara_model.dart';
 import '../../../data/repositories/operasional_repository.dart';
+import '../../../shared/widgets/katongkonan_chrome.dart';
+import '../../../shared/widgets/katongkonan_vectors.dart';
 import '../../auth/bloc/auth_bloc.dart';
 import '../services/laporan_export_service.dart';
 import 'widgets.dart';
@@ -80,7 +83,7 @@ class _LaporanAcaraDetailPageState extends State<LaporanAcaraDetailPage> {
           dibuatOleh: _namaPengguna(),
         );
       }
-    } catch (error) {
+    } catch (_) {
       if (mounted) {
         showMessage(context, 'Gagal membuat berkas laporan.');
       }
@@ -92,33 +95,80 @@ class _LaporanAcaraDetailPageState extends State<LaporanAcaraDetailPage> {
   @override
   Widget build(BuildContext context) {
     final data = _data;
+    final headerTitle = widget.judul ?? data?.pesta.namaPesta ?? 'Detail Acara';
+    final headerSubtitle = data != null
+        ? '${data.pesta.kategoriLabel} • ${data.pesta.kecamatan}'
+        : 'Detail Penerimaan Pajak Acara';
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.judul ?? data?.pesta.namaPesta ?? 'Detail Acara'),
-        actions: [
-          if (data != null)
-            PopupMenuButton<String>(
-              enabled: !_exporting,
-              onSelected: (value) => _export(value == 'pdf'),
-              itemBuilder: (context) => const [
-                PopupMenuItem(value: 'pdf', child: Text('Ekspor PDF')),
-                PopupMenuItem(value: 'excel', child: Text('Ekspor Excel')),
-              ],
-              icon: _exporting
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.ios_share_outlined),
-            ),
+      body: Column(
+        children: [
+          KatongkonanPageHeader(
+            title: headerTitle,
+            subtitle: headerSubtitle,
+            icon: Icons.celebration_rounded,
+            showBack: true,
+            actions: [
+              if (data != null)
+                PopupMenuButton<String>(
+                  enabled: !_exporting,
+                  tooltip: 'Ekspor Laporan',
+                  onSelected: (value) => _export(value == 'pdf'),
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(
+                      value: 'pdf',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.picture_as_pdf_rounded,
+                            size: 18,
+                            color: AppTheme.royalBlue,
+                          ),
+                          SizedBox(width: 8),
+                          Text('Ekspor PDF'),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'excel',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.table_view_rounded,
+                            size: 18,
+                            color: AppTheme.success,
+                          ),
+                          SizedBox(width: 8),
+                          Text('Ekspor Excel'),
+                        ],
+                      ),
+                    ),
+                  ],
+                  icon: _exporting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.ios_share_rounded,
+                          color: Colors.white,
+                        ),
+                ),
+            ],
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                ? ErrorRetry(message: _error!, onRetry: _load)
+                : _buildBody(context, data!),
+          ),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? ErrorRetry(message: _error!, onRetry: _load)
-          : _buildBody(context, data!),
     );
   }
 
@@ -129,149 +179,265 @@ class _LaporanAcaraDetailPageState extends State<LaporanAcaraDetailPage> {
     final lunas = data.transaksi.where((t) => t.lunas).toList();
     final nonLunas = data.transaksi.where((t) => !t.lunas).toList();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            sliver: SliverList.list(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        pesta.namaPesta,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
+                Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: AppTheme.canvas,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppTheme.line),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.royalBlue.withValues(alpha: 0.08),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    pesta.namaPesta,
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w800,
+                                          color: AppTheme.ink,
+                                        ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                _KategoriBadge(label: pesta.kategoriLabel),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            InfoRow(
+                              label: 'Tanggal & Lokasi',
+                              value:
+                                  '${formatTanggal(pesta.tanggalAcara)} • '
+                                  '${pesta.lembang}, ${pesta.kecamatan}',
+                              icon: Icons.place_outlined,
+                            ),
+                            InfoRow(
+                              label: 'Pemilik',
+                              value: pesta.namaPemilik,
+                              icon: Icons.person_outline_rounded,
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                    _KategoriBadge(label: pesta.kategoriLabel),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${formatTanggal(pesta.tanggalAcara)} • '
-                  '${pesta.lembang}, ${pesta.kecamatan}',
-                  style: theme.textTheme.bodySmall,
-                ),
-                Text(
-                  'Pemilik: ${pesta.namaPemilik}',
-                  style: theme.textTheme.bodySmall,
-                ),
-                const Divider(height: 24),
-                Text('Total pajak lunas', style: theme.textTheme.bodySmall),
-                const SizedBox(height: 2),
-                Text(
-                  formatRupiah(ringkasan.totalNominal),
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: const BoxDecoration(
+                          gradient: AppTheme.headerGradient,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.monetization_on_rounded,
+                                  color: AppTheme.gold,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Total pajak lunas',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: const Color(0xFFD6E6FF),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                formatRupiah(ringkasan.totalNominal),
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _Angka(
+                                    label: 'Lunas',
+                                    value: ringkasan.jumlahLunas,
+                                    color: AppTheme.gold,
+                                  ),
+                                ),
+                                Expanded(
+                                  child: _Angka(
+                                    label: 'Menunggu',
+                                    value: ringkasan.jumlahPending,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                Expanded(
+                                  child: _Angka(
+                                    label: 'Void',
+                                    value: ringkasan.jumlahVoid,
+                                    color: const Color(0xFFFFB4B4),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 12),
+                SectionCard(
+                  title: 'Penerima petugas pajak',
+                  children: ringkasan.perPetugas.isEmpty
+                      ? const [Text('Belum ada transaksi lunas.')]
+                      : ringkasan.perPetugas
+                            .map(
+                              (item) => InfoRow(
+                                label:
+                                    '${item.nama}'
+                                    '${item.email == null ? '' : ' • ${item.email}'}',
+                                value:
+                                    '${formatRupiah(item.total)} '
+                                    '(${item.jumlah} trx)',
+                                icon: Icons.badge_outlined,
+                              ),
+                            )
+                            .toList(),
+                ),
+                if (ringkasan.perJenis.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _kelompokSection(
+                    'Per jenis hewan (lunas)',
+                    ringkasan.perJenis,
+                  ),
+                ],
+                if (ringkasan.perMetode.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _kelompokSection(
+                    'Per metode bayar (lunas)',
+                    ringkasan.perMetode,
+                  ),
+                ],
+                const SizedBox(height: 16),
                 Row(
                   children: [
-                    Expanded(
-                      child: _Angka(
-                        label: 'Lunas',
-                        value: ringkasan.jumlahLunas,
-                        color: theme.colorScheme.primary,
+                    Container(
+                      width: 3.5,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [AppTheme.royalBlue, AppTheme.gold],
+                        ),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Expanded(
-                      child: _Angka(
-                        label: 'Menunggu',
-                        value: ringkasan.jumlahPending,
-                        color: theme.colorScheme.tertiary,
-                      ),
-                    ),
-                    Expanded(
-                      child: _Angka(
-                        label: 'Void',
-                        value: ringkasan.jumlahVoid,
-                        color: theme.colorScheme.error,
+                      child: Text(
+                        'Transaksi lunas (${lunas.length})',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.ink,
+                        ),
                       ),
                     ),
                   ],
                 ),
+                const SizedBox(height: 8),
+                if (lunas.isEmpty)
+                  const Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text('Belum ada transaksi lunas pada acara ini.'),
+                    ),
+                  )
+                else
+                  ...lunas.map((trx) => _buildTransaksiCard(theme, trx)),
+                if (nonLunas.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Container(
+                        width: 3.5,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          color: AppTheme.warning,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Menunggu & void — tidak masuk total (${nonLunas.length})',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.ink,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ...nonLunas.map((trx) => _buildTransaksiCard(theme, trx)),
+                ],
+                if (data.riwayatKategori.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  SectionCard(
+                    title: 'Riwayat perubahan kategori',
+                    children: data.riwayatKategori
+                        .map(
+                          (log) => InfoRow(
+                            label:
+                                '${_kategoriLabel(log.dari)} → ${_kategoriLabel(log.ke)}',
+                            value:
+                                '${formatTanggalJam(log.pada)}'
+                                '${log.olehNama == null ? '' : ' • ${log.olehNama}'}',
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ],
               ],
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        SectionCard(
-          title: 'Penerima petugas pajak',
-          children: ringkasan.perPetugas.isEmpty
-              ? [const Text('Belum ada transaksi lunas.')]
-              : ringkasan.perPetugas
-                    .map(
-                      (item) => InfoRow(
-                        label:
-                            '${item.nama}'
-                            '${item.email == null ? '' : ' • ${item.email}'}',
-                        value:
-                            '${formatRupiah(item.total)} '
-                            '(${item.jumlah} trx)',
-                      ),
-                    )
-                    .toList(),
-        ),
-        if (ringkasan.perJenis.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          _kelompokSection('Per jenis hewan (lunas)', ringkasan.perJenis),
-        ],
-        if (ringkasan.perMetode.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          _kelompokSection('Per metode bayar (lunas)', ringkasan.perMetode),
-        ],
-        const SizedBox(height: 12),
-        Text(
-          'Transaksi lunas (${lunas.length})',
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 8),
-        if (lunas.isEmpty)
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('Belum ada transaksi lunas pada acara ini.'),
-            ),
-          )
-        else
-          ...lunas.map((trx) => _buildTransaksiCard(theme, trx)),
-        if (nonLunas.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text(
-            'Menunggu & void — tidak masuk total (${nonLunas.length})',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.bold,
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: KatongkonanWaveFooter(),
             ),
           ),
-          const SizedBox(height: 8),
-          ...nonLunas.map((trx) => _buildTransaksiCard(theme, trx)),
         ],
-        if (data.riwayatKategori.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          SectionCard(
-            title: 'Riwayat perubahan kategori',
-            children: data.riwayatKategori
-                .map(
-                  (log) => InfoRow(
-                    label:
-                        '${_kategoriLabel(log.dari)} → ${_kategoriLabel(log.ke)}',
-                    value:
-                        '${formatTanggalJam(log.pada)}'
-                        '${log.olehNama == null ? '' : ' • ${log.olehNama}'}',
-                  ),
-                )
-                .toList(),
-          ),
-        ],
-      ],
+      ),
     );
   }
 
@@ -297,54 +463,89 @@ class _LaporanAcaraDetailPageState extends State<LaporanAcaraDetailPage> {
   Widget _buildTransaksiCard(ThemeData theme, TransaksiAcaraModel trx) {
     final hasVoidReason =
         trx.status == 'VOID' && (trx.voidReason ?? '').isNotEmpty;
+    final lowerJenis = trx.jenisHewan.toLowerCase();
+    final isKerbau = lowerJenis.contains('kerbau');
+    final isBabi = lowerJenis.contains('babi');
+
     return Card(
-      child: ListTile(
-        dense: true,
-        title: Text(
-          '${trx.kodeStruk} • ${trx.jenisHewan}',
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        subtitle: Text(
-          '${trx.petugasNama ?? 'Petugas'} • ${trx.metode} • '
-          '${formatTanggalJam(trx.waktu)}'
-          '${hasVoidReason ? '\nVoid: ${trx.voidReason}' : ''}',
-        ),
-        isThreeLine: hasVoidReason,
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Text(
-              formatRupiah(trx.nominal),
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: trx.lunas
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.onSurfaceVariant,
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: AppTheme.skyTint,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: AppTheme.royalBlue.withValues(alpha: 0.14),
+                ),
+              ),
+              child: Center(
+                child: isKerbau
+                    ? const BuffaloIcon(size: 22, color: AppTheme.royalBlue)
+                    : isBabi
+                    ? const PigIcon(size: 22, color: AppTheme.royalBlue)
+                    : const Icon(
+                        Icons.receipt_long_rounded,
+                        size: 18,
+                        color: AppTheme.royalBlue,
+                      ),
               ),
             ),
-            Text(
-              trx.status,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: _statusColor(theme, trx.status),
-                fontWeight: FontWeight.bold,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${trx.kodeStruk} • ${trx.jenisHewan}',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${trx.petugasNama ?? 'Petugas'} • ${trx.metode} • '
+                    '${formatTanggalJam(trx.waktu)}',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  if (hasVoidReason) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Void: ${trx.voidReason}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: AppTheme.danger,
+                      ),
+                    ),
+                  ],
+                ],
               ),
+            ),
+            const SizedBox(width: 10),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  formatRupiah(trx.nominal),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: trx.lunas ? AppTheme.royalBlue : AppTheme.muted,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                StatusChip(status: trx.status),
+              ],
             ),
           ],
         ),
       ),
     );
-  }
-
-  static Color _statusColor(ThemeData theme, String status) {
-    switch (status) {
-      case 'LUNAS':
-        return theme.colorScheme.primary;
-      case 'VOID':
-        return theme.colorScheme.error;
-      default:
-        return theme.colorScheme.tertiary;
-    }
   }
 
   static String _kategoriLabel(String kode) {
@@ -364,18 +565,18 @@ class _KategoriBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: theme.colorScheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(20),
+        color: AppTheme.skyTint,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppTheme.royalBlue.withValues(alpha: 0.2)),
       ),
       child: Text(
         label,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: theme.colorScheme.onSecondaryContainer,
-          fontWeight: FontWeight.bold,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: AppTheme.royalBlueDeep,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -391,18 +592,31 @@ class _Angka extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '$value',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: color,
-            fontWeight: FontWeight.bold,
+    return Container(
+      margin: const EdgeInsets.only(right: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$value',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w800,
+            ),
           ),
-        ),
-        Text(label, style: Theme.of(context).textTheme.labelSmall),
-      ],
+          Text(
+            label,
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: const Color(0xFFD6E6FF)),
+          ),
+        ],
+      ),
     );
   }
 }

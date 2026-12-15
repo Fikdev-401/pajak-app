@@ -3,9 +3,11 @@ class PestaModel {
     required this.id,
     required this.namaPesta,
     required this.tanggalAcara,
+    this.tanggalSelesai,
     required this.namaPemilik,
     required this.nik,
     required this.alamat,
+    this.alamatPesta,
     required this.noHp,
     required this.kecamatan,
     required this.lembang,
@@ -25,9 +27,11 @@ class PestaModel {
   final int id;
   final String namaPesta;
   final DateTime? tanggalAcara;
+  final DateTime? tanggalSelesai;
   final String namaPemilik;
   final String nik;
   final String alamat;
+  final String? alamatPesta;
   final String noHp;
   final String kecamatan;
   final String lembang;
@@ -54,6 +58,9 @@ class PestaModel {
 
   String get kategoriLabel => daftarKategori[kategori] ?? 'Belum ditentukan';
 
+  String get alamatPestaTampil =>
+      (alamatPesta?.trim().isNotEmpty == true) ? alamatPesta!.trim() : alamat;
+
   factory PestaModel.fromJson(Map<String, dynamic> json) {
     final count = json['_count'];
     final pemilik = json['pemilik'];
@@ -73,9 +80,13 @@ class PestaModel {
       kategori: _asString(json['kategori']),
       namaPesta: json['namaPesta'] as String? ?? '',
       tanggalAcara: DateTime.tryParse(json['tanggalAcara']?.toString() ?? ''),
+      tanggalSelesai: DateTime.tryParse(
+        json['tanggalSelesai']?.toString() ?? '',
+      ),
       namaPemilik: json['namaPemilik'] as String? ?? '',
       nik: json['nik'] as String? ?? '',
       alamat: json['alamat'] as String? ?? '',
+      alamatPesta: _asString(json['alamatPesta']),
       noHp: json['noHp'] as String? ?? '',
       kecamatan: json['kecamatan'] as String? ?? '',
       lembang: json['lembang'] as String? ?? '',

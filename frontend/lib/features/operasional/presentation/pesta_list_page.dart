@@ -2,26 +2,38 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/models/pesta_model.dart';
 import '../../../data/repositories/operasional_repository.dart';
+import '../../../shared/widgets/katongkonan_chrome.dart';
+import '../../../shared/widgets/katongkonan_vectors.dart';
 import '../../auth/bloc/auth_bloc.dart';
 import 'pesta_form_page.dart';
 import 'transaksi_form_page.dart';
 import 'widgets.dart';
 
 class PestaListPage extends StatefulWidget {
-  const PestaListPage({super.key});
+  const PestaListPage({super.key, this.showBack = false});
+
+  final bool showBack;
 
   @override
   State<PestaListPage> createState() => _PestaListPageState();
 }
 
 class _PestaListPageState extends State<PestaListPage> {
+  static const _kategoriFilters = <String, String>{
+    'SEMUA': 'Semua',
+    PestaModel.kategoriRambuSolo: "Rambu Solo'",
+    PestaModel.kategoriRambuTuka: 'Rambu Tuka',
+  };
+
   final _search = TextEditingController();
   bool _loaded = false;
   bool _loading = true;
   String? _error;
+  String _kategoriFilter = 'SEMUA';
   List<PestaModel> _items = const [];
 
   @override
@@ -68,66 +80,97 @@ class _PestaListPageState extends State<PestaListPage> {
     if (created == true && mounted) _load();
   }
 
+  List<PestaModel> get _filteredItems {
+    if (_kategoriFilter == 'SEMUA') return _items;
+    return _items.where((item) => item.kategori == _kategoriFilter).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final canCreate = context.select<AuthBloc, bool>(
       (bloc) => bloc.state.user?.isStaff ?? false,
     );
+    final filteredItems = _filteredItems;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppTheme.iceCanvas,
       floatingActionButton: canCreate
           ? FloatingActionButton.extended(
               onPressed: _openForm,
-              icon: const Icon(Icons.add),
+              icon: const Icon(Icons.add_rounded),
               label: const Text('Pesta'),
             )
           : null,
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Daftar Pesta',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Acara yang sudah tercatat beserta pemiliknya.',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                CountPill(
-                  icon: Icons.celebration_outlined,
-                  label: _loading ? 'Memuat' : '${_items.length} pesta',
-                ),
-              ],
-            ),
+          KatongkonanPageHeader(
+            title: 'Data Pesta Adat',
+            subtitle: "Rambu Solo' & Rambu Tuka",
+            icon: Icons.festival_rounded,
+            showBack: widget.showBack,
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
             child: TextField(
               controller: _search,
               textInputAction: TextInputAction.search,
+              onChanged: (_) => setState(() {}),
               onSubmitted: (value) => _load(q: value),
               decoration: InputDecoration(
                 hintText: 'Cari pesta, pemilik, atau surat izin',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: IconButton(
-                  onPressed: () => _load(q: _search.text),
-                  icon: const Icon(Icons.arrow_forward_rounded),
+                prefixIcon: const Icon(
+                  Icons.search_rounded,
+                  color: AppTheme.royalBlue,
+                ),
+                suffixIcon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_search.text.isNotEmpty)
+                      IconButton(
+                        tooltip: 'Bersihkan',
+                        onPressed: () {
+                          _search.clear();
+                          _load(q: '');
+                        },
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    IconButton(
+                      tooltip: 'Cari',
+                      onPressed: () => _load(q: _search.text),
+                      icon: const Icon(
+                        Icons.arrow_forward_rounded,
+                        color: AppTheme.royalBlue,
+                      ),
+                    ),
+                  ],
                 ),
               ),
+            ),
+          ),
+          SizedBox(
+            height: 50,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              children: [
+                for (final entry in _kategoriFilters.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(entry.value),
+                      selected: _kategoriFilter == entry.key,
+                      onSelected: (_) =>
+                          setState(() => _kategoriFilter = entry.key),
+                    ),
+                  ),
+                if (!_loading && _error == null)
+                  Center(
+                    child: CountPill(
+                      icon: Icons.festival_rounded,
+                      label: '${filteredItems.length} pesta',
+                    ),
+                  ),
+              ],
             ),
           ),
           Expanded(
@@ -135,11 +178,13 @@ class _PestaListPageState extends State<PestaListPage> {
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null
                 ? ErrorRetry(message: _error!, onRetry: _load)
-                : _items.isEmpty
+                : filteredItems.isEmpty
                 ? EmptyState(
-                    icon: Icons.celebration_outlined,
-                    message: 'Belum ada pesta tercatat.',
-                    action: canCreate
+                    icon: Icons.festival_rounded,
+                    message: _items.isEmpty
+                        ? 'Belum ada pesta tercatat.'
+                        : 'Tidak ada pesta pada kategori ini.',
+                    action: canCreate && _items.isEmpty
                         ? FilledButton(
                             onPressed: _openForm,
                             child: const Text('Tambah pesta'),
@@ -149,11 +194,16 @@ class _PestaListPageState extends State<PestaListPage> {
                 : RefreshIndicator(
                     onRefresh: _load,
                     child: ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                      itemCount: _items.length,
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        10,
+                        16,
+                        canCreate ? 96 : 24,
+                      ),
+                      itemCount: filteredItems.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (context, index) {
-                        final pesta = _items[index];
+                        final pesta = filteredItems[index];
                         return _PestaCard(
                           pesta: pesta,
                           onTap: () => _openDetail(pesta, canCreate: canCreate),
@@ -211,12 +261,7 @@ class _PestaListPageState extends State<PestaListPage> {
               ),
               if (error != null) ...[
                 const SizedBox(height: 10),
-                Text(
-                  error!,
-                  style: TextStyle(
-                    color: Theme.of(dialogContext).colorScheme.error,
-                  ),
-                ),
+                Text(error!, style: const TextStyle(color: AppTheme.danger)),
               ],
             ],
           ),
@@ -255,7 +300,10 @@ class _PestaListPageState extends State<PestaListPage> {
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
                     )
                   : const Text('Simpan'),
             ),
@@ -312,8 +360,8 @@ class _PestaListPageState extends State<PestaListPage> {
                         ? Icons.check_circle
                         : Icons.circle_outlined,
                     color: kategori == entry.key
-                        ? Theme.of(dialogContext).colorScheme.primary
-                        : null,
+                        ? AppTheme.royalBlue
+                        : AppTheme.muted,
                   ),
                   onTap: saving
                       ? null
@@ -321,12 +369,7 @@ class _PestaListPageState extends State<PestaListPage> {
                 ),
               if (error != null) ...[
                 const SizedBox(height: 8),
-                Text(
-                  error!,
-                  style: TextStyle(
-                    color: Theme.of(dialogContext).colorScheme.error,
-                  ),
-                ),
+                Text(error!, style: const TextStyle(color: AppTheme.danger)),
               ],
             ],
           ),
@@ -364,7 +407,10 @@ class _PestaListPageState extends State<PestaListPage> {
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
                     )
                   : const Text('Simpan'),
             ),
@@ -386,50 +432,125 @@ class _PestaListPageState extends State<PestaListPage> {
       showDragHandle: true,
       isScrollControlled: true,
       builder: (sheetContext) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              pesta.namaPesta,
-              style: Theme.of(
-                sheetContext,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+            Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: AppTheme.skyTint,
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(
+                      color: AppTheme.royalBlue.withValues(alpha: 0.16),
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.festival_rounded,
+                    color: AppTheme.royalBlue,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        pesta.namaPesta,
+                        style: Theme.of(sheetContext).textTheme.titleLarge
+                            ?.copyWith(
+                              color: AppTheme.ink,
+                              fontWeight: FontWeight.w800,
+                            ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        pesta.kategoriLabel,
+                        style: Theme.of(sheetContext).textTheme.labelSmall
+                            ?.copyWith(
+                              color: AppTheme.royalBlue,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            InfoRow(label: 'Pemilik', value: pesta.namaPemilik),
-            if (pesta.nik.trim().isNotEmpty)
-              InfoRow(label: 'NIK', value: pesta.nik),
-            InfoRow(label: 'Alamat', value: pesta.alamat),
-            InfoRow(label: 'HP/WA', value: pesta.noHp),
-            InfoRow(
-              label: 'Wilayah',
-              value: '${pesta.lembang}, ${pesta.kecamatan}',
-            ),
-            InfoRow(label: 'Surat izin', value: pesta.noSuratIzin),
-            InfoRow(label: 'Kategori', value: pesta.kategoriLabel),
-            if (canCreate)
-              InfoRow(
-                label: 'Akun pemilik',
-                value: (pesta.pemilikEmail ?? '').trim().isEmpty
-                    ? 'Belum ditautkan'
-                    : [
-                        if ((pesta.pemilikNama ?? '').trim().isNotEmpty)
-                          pesta.pemilikNama!.trim(),
-                        pesta.pemilikEmail!.trim(),
-                      ].join(' • '),
+            const SizedBox(height: 10),
+            const PassuraDivider(height: 18),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppTheme.iceCanvas,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppTheme.line),
               ),
-            InfoRow(
-              label: 'Tanggal acara',
-              value: formatTanggal(pesta.tanggalAcara),
+              child: Column(
+                children: [
+                  InfoRow(label: 'Pemilik', value: pesta.namaPemilik),
+                  if (pesta.nik.trim().isNotEmpty)
+                    InfoRow(label: 'NIK', value: pesta.nik),
+                  InfoRow(label: 'Alamat pemilik', value: pesta.alamat),
+                  if ((pesta.alamatPesta ?? '').trim().isNotEmpty)
+                    InfoRow(
+                      label: 'Alamat pesta',
+                      value: pesta.alamatPesta!.trim(),
+                    ),
+                  InfoRow(label: 'HP/WA', value: pesta.noHp),
+                  InfoRow(
+                    label: 'Wilayah',
+                    value: '${pesta.lembang}, ${pesta.kecamatan}',
+                  ),
+                  InfoRow(label: 'Surat izin', value: pesta.noSuratIzin),
+                  InfoRow(label: 'Kategori', value: pesta.kategoriLabel),
+                  if (canCreate)
+                    InfoRow(
+                      label: 'Akun pemilik',
+                      value: (pesta.pemilikEmail ?? '').trim().isEmpty
+                          ? 'Belum ditautkan'
+                          : [
+                              if ((pesta.pemilikNama ?? '').trim().isNotEmpty)
+                                pesta.pemilikNama!.trim(),
+                              pesta.pemilikEmail!.trim(),
+                            ].join(' • '),
+                    ),
+                  InfoRow(
+                    label: 'Tanggal acara',
+                    value: () {
+                      final rentang = formatRentangTanggal(
+                        pesta.tanggalAcara,
+                        pesta.tanggalSelesai,
+                      );
+                      if (pesta.tanggalAcara != null &&
+                          pesta.tanggalSelesai != null) {
+                        final hari = hitungHariRentang(
+                          pesta.tanggalAcara!,
+                          pesta.tanggalSelesai!,
+                        );
+                        if (hari > 1) return '$rentang ($hari hari)';
+                      }
+                      return rentang;
+                    }(),
+                  ),
+                  if ((pesta.ditujukanUntuk ?? '').isNotEmpty)
+                    InfoRow(
+                      label: 'Ditujukan untuk',
+                      value: pesta.ditujukanUntuk!,
+                    ),
+                  if ((pesta.catatan ?? '').isNotEmpty)
+                    InfoRow(label: 'Catatan', value: pesta.catatan!),
+                ],
+              ),
             ),
-            if ((pesta.ditujukanUntuk ?? '').isNotEmpty)
-              InfoRow(label: 'Ditujukan untuk', value: pesta.ditujukanUntuk!),
-            if ((pesta.catatan ?? '').isNotEmpty)
-              InfoRow(label: 'Catatan', value: pesta.catatan!),
-            const SizedBox(height: 16),
             if (canCreate) ...[
+              const SizedBox(height: 16),
               OutlinedButton.icon(
                 onPressed: () => _showKategoriDialog(pesta, sheetContext),
                 icon: const Icon(Icons.category_outlined),
@@ -491,112 +612,160 @@ class _PestaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final tanggal = pesta.tanggalAcara?.toLocal();
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 54,
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      tanggal == null ? '--' : '${tanggal.day}',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        color: scheme.onPrimaryContainer,
-                        fontWeight: FontWeight.w800,
-                        height: 1,
-                      ),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.canvas,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppTheme.line),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.royalBlue.withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          splashColor: AppTheme.skyTint,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 56,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: AppTheme.skyTint,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: AppTheme.royalBlue.withValues(alpha: 0.16),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      tanggal == null ? '-' : _namaBulan[tanggal.month - 1],
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onPrimaryContainer,
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      tanggal == null ? '' : '${tanggal.year}',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      pesta.namaPesta,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        height: 1.3,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    _IconText(
-                      icon: Icons.person_outline_rounded,
-                      text: pesta.namaPemilik,
-                    ),
-                    const SizedBox(height: 3),
-                    _IconText(
-                      icon: Icons.place_outlined,
-                      text: '${pesta.lembang}, ${pesta.kecamatan}',
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            children: [
-                              CountPill(
-                                icon: Icons.category_outlined,
-                                label: pesta.kategoriLabel,
-                              ),
-                              CountPill(
-                                icon: Icons.receipt_long_outlined,
-                                label: '${pesta.jumlahTransaksi} transaksi',
-                              ),
-                            ],
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        color: AppTheme.royalBlue,
+                        child: Text(
+                          tanggal == null ? '-' : _namaBulan[tanggal.month - 1],
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: Colors.white,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.6,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 13,
-                          color: scheme.onSurfaceVariant,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Column(
+                          children: [
+                            Text(
+                              tanggal == null ? '--' : '${tanggal.day}',
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                color: AppTheme.royalBlueDeep,
+                                fontWeight: FontWeight.w800,
+                                height: 1,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              tanggal == null ? '' : '${tanggal.year}',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: AppTheme.muted,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        pesta.namaPesta,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: AppTheme.ink,
+                          fontWeight: FontWeight.w700,
+                          height: 1.3,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      _IconText(
+                        icon: Icons.person_outline_rounded,
+                        text: pesta.namaPemilik,
+                      ),
+                      const SizedBox(height: 3),
+                      _IconText(
+                        icon: Icons.place_outlined,
+                        text: (pesta.alamatPesta ?? '').trim().isNotEmpty
+                            ? '${pesta.alamatPesta!.trim()} • ${pesta.lembang}, ${pesta.kecamatan}'
+                            : '${pesta.lembang}, ${pesta.kecamatan}',
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                CountPill(
+                                  icon: Icons.category_outlined,
+                                  label: pesta.kategoriLabel,
+                                ),
+                                if (pesta.tanggalAcara != null &&
+                                    pesta.tanggalSelesai != null &&
+                                    hitungHariRentang(
+                                          pesta.tanggalAcara!,
+                                          pesta.tanggalSelesai!,
+                                        ) >
+                                        1)
+                                  CountPill(
+                                    icon: Icons.date_range_rounded,
+                                    label: formatRentangTanggal(
+                                      pesta.tanggalAcara,
+                                      pesta.tanggalSelesai,
+                                    ),
+                                  ),
+                                CountPill(
+                                  icon: Icons.receipt_long_rounded,
+                                  label: '${pesta.jumlahTransaksi} transaksi',
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 13,
+                            color: AppTheme.royalBlue,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -616,16 +785,14 @@ class _IconText extends StatelessWidget {
 
     return Row(
       children: [
-        Icon(icon, size: 14, color: theme.colorScheme.onSurfaceVariant),
+        Icon(icon, size: 14, color: AppTheme.muted),
         const SizedBox(width: 5),
         Expanded(
           child: Text(
             text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: theme.textTheme.bodySmall?.copyWith(color: AppTheme.muted),
           ),
         ),
       ],

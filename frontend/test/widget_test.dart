@@ -40,10 +40,7 @@ void main() {
       expect(user.role, 'USER');
       expect(user.isUser, isTrue);
       // Role lama tetap dibaca sebagai USER.
-      expect(
-        UserModel.fromJson({'id': 2, 'role': 'CUSTOMER'}).role,
-        'USER',
-      );
+      expect(UserModel.fromJson({'id': 2, 'role': 'CUSTOMER'}).role, 'USER');
       expect(
         UserModel.fromJson({'id': 3, 'role': 'PEMILIK_PESTA'}).role,
         'USER',

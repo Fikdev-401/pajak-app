@@ -2,20 +2,34 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:excel/excel.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/config/app_branding.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/models/laporan_acara_model.dart';
 import '../../../data/models/laporan_rekap_model.dart';
 import '../../../data/models/pesta_model.dart';
+import '../../../data/models/rekap_kecamatan_model.dart';
+import '../../../data/models/rekap_penyetor_model.dart';
+import '../../../data/models/transaksi_model.dart';
 
-/// Membuat dan membagikan laporan PDF/XLSX dari data server.
+/// Membuat dan membagikan laporan PDF/XLSX dari data server maupun lokal.
 class LaporanExportService {
   const LaporanExportService._();
+
+  static const _royalBlue = PdfColor.fromInt(0xFF0A3D91);
+  static const _royalBlueDeep = PdfColor.fromInt(0xFF062863);
+  static const _skyTint = PdfColor.fromInt(0xFFEAF2FF);
+  static const _gold = PdfColor.fromInt(0xFFF2C230);
+  static const _borderColor = PdfColor.fromInt(0xFFCBD5E1);
+  static const _textMuted = PdfColor.fromInt(0xFF475569);
+  static const _textDark = PdfColor.fromInt(0xFF0F172A);
+  static const _zebraBg = PdfColor.fromInt(0xFFF8FAFC);
 
   static String _labelKategori(String kode) {
     if (kode == 'TANPA_KATEGORI') return 'Belum ditentukan';
@@ -41,6 +55,776 @@ class LaporanExportService {
         '${now.year}${now.month.toString().padLeft(2, '0')}'
         '${now.day.toString().padLeft(2, '0')}';
     return '$dasar-$tanggal.$ekstensi';
+  }
+
+  static String _safeSlug(String value, {String fallback = 'dokumen'}) {
+    final cleaned = value
+        .trim()
+        .replaceAll(RegExp(r'[^A-Za-z0-9_-]+'), '-')
+        .replaceAll(RegExp(r'-+'), '-')
+        .replaceAll(RegExp(r'^-|-$'), '');
+    return cleaned.isEmpty ? fallback : cleaned;
+  }
+
+  static String _formatPeriode(DateTime? dari, DateTime? sampai) {
+    if (dari == null && sampai == null) return 'Semua Periode';
+    if (dari != null && sampai != null) {
+      return '${formatTanggal(dari)} s/d ${formatTanggal(sampai)}';
+    }
+    if (dari != null) return 'Mulai ${formatTanggal(dari)}';
+    return 'Sampai ${formatTanggal(sampai)}';
+  }
+
+  static Future<pw.MemoryImage?> _loadAssetImage(String assetPath) async {
+    try {
+      final data = await rootBundle.load(assetPath);
+      return pw.MemoryImage(
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Bukti Pembayaran (Photo 1)
+  // ---------------------------------------------------------------------------
+
+  static Future<void> shareBuktiPembayaranPdf(
+    TransaksiModel trx, {
+    String? namaDinas,
+    String? nomorWaAduan,
+    String? petugasFallback,
+    PdfPageFormat pageFormat = PdfPageFormat.a4,
+  }) async {
+    final bytes = await pdfBuktiPembayaranBytes(
+      trx,
+      namaDinas: namaDinas,
+      nomorWaAduan: nomorWaAduan,
+      petugasFallback: petugasFallback,
+      pageFormat: pageFormat,
+    );
+    await Printing.sharePdf(
+      bytes: bytes,
+      filename: _namaFile(
+        'bukti-pembayaran-${_safeSlug(trx.kodeStruk, fallback: 'struk')}',
+        'pdf',
+      ),
+    );
+  }
+
+  static Future<void> printBuktiPembayaran(
+    TransaksiModel trx, {
+    String? namaDinas,
+    String? nomorWaAduan,
+    String? petugasFallback,
+    PdfPageFormat pageFormat = PdfPageFormat.a4,
+  }) async {
+    final bytes = await pdfBuktiPembayaranBytes(
+      trx,
+      namaDinas: namaDinas,
+      nomorWaAduan: nomorWaAduan,
+      petugasFallback: petugasFallback,
+      pageFormat: pageFormat,
+    );
+    await Printing.layoutPdf(
+      onLayout: (_) async => bytes,
+      name: _namaFile(
+        'bukti-pembayaran-${_safeSlug(trx.kodeStruk, fallback: 'struk')}',
+        'pdf',
+      ),
+    );
+  }
+
+  static Future<Uint8List> pdfBuktiPembayaranBytes(
+    TransaksiModel trx, {
+    String? namaDinas,
+    String? nomorWaAduan,
+    String? petugasFallback,
+    PdfPageFormat pageFormat = PdfPageFormat.a4,
+  }) async {
+    final emblem = await _loadAssetImage(AppBranding.assetPemkabEmblem);
+    final dinasLabel = (namaDinas?.trim().isNotEmpty == true)
+        ? namaDinas!.trim()
+        : AppBranding.defaultDinasName;
+    final waAduan = (nomorWaAduan?.trim().isNotEmpty == true)
+        ? nomorWaAduan!.trim()
+        : AppBranding.defaultWaAduan;
+    final pemungut = (trx.petugasNama?.trim().isNotEmpty == true)
+        ? trx.petugasNama!.trim()
+        : (petugasFallback?.trim().isNotEmpty == true
+              ? petugasFallback!.trim()
+              : '-');
+    final keperluan = (trx.untukKeperluan?.trim().isNotEmpty == true)
+        ? trx.untukKeperluan!.trim()
+        : (trx.keterangan?.trim().isNotEmpty == true
+              ? trx.keterangan!.trim()
+              : '-');
+    final qrValue = trx.kodeStruk.trim().isNotEmpty
+        ? trx.kodeStruk.trim()
+        : 'SMART-KATONGKONAN';
+
+    final doc = pw.Document();
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: pageFormat,
+        margin: const pw.EdgeInsets.all(24),
+        footer: _footer,
+        build: (context) => [
+          _kopHeader(emblem: emblem, namaDinas: dinasLabel, status: trx.status),
+          pw.SizedBox(height: 10),
+          pw.Container(
+            width: double.infinity,
+            padding: const pw.EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 10,
+            ),
+            decoration: pw.BoxDecoration(
+              color: _royalBlue,
+              borderRadius: pw.BorderRadius.circular(6),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.center,
+              children: [
+                pw.Text(
+                  'BUKTI PEMBAYARAN',
+                  style: pw.TextStyle(
+                    fontSize: 13,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.white,
+                    letterSpacing: 1.0,
+                  ),
+                ),
+                pw.SizedBox(height: 2),
+                pw.Text(
+                  'PAJAK POTONG HEWAN',
+                  style: pw.TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: pw.FontWeight.bold,
+                    color: _gold,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 12),
+          pw.Container(
+            padding: const pw.EdgeInsets.all(14),
+            decoration: pw.BoxDecoration(
+              color: PdfColors.white,
+              borderRadius: pw.BorderRadius.circular(6),
+              border: pw.Border.all(color: _borderColor, width: 0.8),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                _buktiKvRow(
+                  'Nomor Transaksi',
+                  trx.kodeStruk.isEmpty ? '-' : trx.kodeStruk,
+                  boldValue: true,
+                  valueColor: _royalBlueDeep,
+                ),
+                _buktiKvRow(
+                  'Tanggal Pembayaran',
+                  formatTanggalJam(trx.paidAt ?? trx.createdAt),
+                ),
+                _buktiKvRow(
+                  'Acara / Pesta',
+                  trx.namaPesta?.trim().isNotEmpty == true
+                      ? trx.namaPesta!.trim()
+                      : '-',
+                ),
+                _buktiKvRow('Lokasi Pesta', trx.lokasiLengkap),
+                _dashedDivider(),
+                _buktiKvRow('Wajib Pajak', trx.namaWajibPajakTampil),
+                if (trx.wajibPajakAlamat?.trim().isNotEmpty == true)
+                  _buktiKvRow(
+                    'Alamat Wajib Pajak',
+                    trx.wajibPajakAlamat!.trim(),
+                  ),
+                if (trx.wajibPajakHp?.trim().isNotEmpty == true)
+                  _buktiKvRow('No. HP / WA', trx.wajibPajakHp!.trim()),
+                _buktiKvRow('Yang Dituju', trx.yangDitujuTampil),
+                _buktiKvRow('Jenis Tangkean Sura\'', trx.jenisTangkeanLabel),
+                _buktiKvRow('Untuk Keperluan', keperluan),
+                if (trx.untukKeperluan?.trim().isNotEmpty == true &&
+                    trx.keterangan?.trim().isNotEmpty == true)
+                  _buktiKvRow('Keterangan', trx.keterangan!.trim()),
+                _buktiKvRow('Pemungut Pajak', pemungut),
+                _dashedDivider(),
+                _buktiKvRow(
+                  'Nilai Pajak',
+                  formatRupiah(trx.nominal),
+                  boldValue: true,
+                ),
+                if (trx.biayaAdmin > 0)
+                  _buktiKvRow(
+                    'Biaya Administrasi dan Layanan System',
+                    formatRupiah(trx.biayaAdmin),
+                  ),
+                pw.SizedBox(height: 6),
+                pw.Container(
+                  padding: const pw.EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  decoration: pw.BoxDecoration(
+                    color: _royalBlueDeep,
+                    borderRadius: pw.BorderRadius.circular(5),
+                  ),
+                  child: pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Text(
+                        'TOTAL PEMBAYARAN',
+                        style: pw.TextStyle(
+                          fontSize: 10,
+                          fontWeight: pw.FontWeight.bold,
+                          color: PdfColors.white,
+                        ),
+                      ),
+                      pw.Text(
+                        formatRupiah(trx.totalBayarEffective),
+                        style: pw.TextStyle(
+                          fontSize: 12,
+                          fontWeight: pw.FontWeight.bold,
+                          color: _gold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 14),
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Expanded(
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Container(
+                      padding: const pw.EdgeInsets.all(10),
+                      decoration: pw.BoxDecoration(
+                        color: _skyTint,
+                        borderRadius: pw.BorderRadius.circular(5),
+                        border: pw.Border.all(color: _borderColor, width: 0.6),
+                      ),
+                      child: pw.Text(
+                        AppBranding.thankYouMessage,
+                        style: const pw.TextStyle(
+                          fontSize: 8.5,
+                          color: _royalBlueDeep,
+                        ),
+                      ),
+                    ),
+                    pw.SizedBox(height: 14),
+                    pw.Text(
+                      'Pemungut Pajak,',
+                      style: const pw.TextStyle(
+                        fontSize: 8.5,
+                        color: _textMuted,
+                      ),
+                    ),
+                    pw.SizedBox(height: 28),
+                    pw.Text(
+                      pemungut == '-'
+                          ? '(...........................)'
+                          : pemungut,
+                      style: pw.TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: pw.FontWeight.bold,
+                        color: _textDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              pw.SizedBox(width: 14),
+              pw.Container(
+                padding: const pw.EdgeInsets.all(8),
+                decoration: pw.BoxDecoration(
+                  color: PdfColors.white,
+                  borderRadius: pw.BorderRadius.circular(6),
+                  border: pw.Border.all(color: _borderColor, width: 0.8),
+                ),
+                child: pw.Column(
+                  children: [
+                    pw.BarcodeWidget(
+                      barcode: pw.Barcode.qrCode(),
+                      data: qrValue,
+                      width: 78,
+                      height: 78,
+                    ),
+                    pw.SizedBox(height: 4),
+                    pw.Text(
+                      trx.kodeStruk.isEmpty ? '-' : trx.kodeStruk,
+                      style: pw.TextStyle(
+                        fontSize: 6.5,
+                        fontWeight: pw.FontWeight.bold,
+                        color: _royalBlueDeep,
+                      ),
+                    ),
+                    pw.Text(
+                      'Pindai untuk verifikasi',
+                      style: const pw.TextStyle(
+                        fontSize: 6.5,
+                        color: _textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          pw.SizedBox(height: 16),
+          pw.Center(
+            child: pw.Container(
+              padding: const pw.EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 6,
+              ),
+              decoration: pw.BoxDecoration(
+                color: _skyTint,
+                borderRadius: pw.BorderRadius.circular(20),
+                border: pw.Border.all(color: _royalBlue, width: 0.8),
+              ),
+              child: pw.Text(
+                'Layanan Pengaduan / WhatsApp: $waAduan',
+                style: pw.TextStyle(
+                  fontSize: 8.5,
+                  fontWeight: pw.FontWeight.bold,
+                  color: _royalBlueDeep,
+                ),
+              ),
+            ),
+          ),
+          pw.SizedBox(height: 6),
+          pw.Center(
+            child: pw.Text(
+              AppBranding.footerMotto,
+              style: pw.TextStyle(
+                fontSize: 7.5,
+                fontStyle: pw.FontStyle.italic,
+                color: _textMuted,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return doc.save();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Rekap Penerimaan Per Kecamatan (Photo 2)
+  // ---------------------------------------------------------------------------
+
+  static Future<void> shareRekapKecamatanPdf(
+    RekapKecamatanModel data, {
+    String? periodeLabel,
+    String? dibuatOleh,
+    String? namaDinas,
+  }) async {
+    final bytes = await pdfRekapKecamatanBytes(
+      data,
+      periodeLabel: periodeLabel,
+      dibuatOleh: dibuatOleh,
+      namaDinas: namaDinas,
+    );
+    await Printing.sharePdf(
+      bytes: bytes,
+      filename: _namaFile('rekap-kecamatan', 'pdf'),
+    );
+  }
+
+  static Future<void> printRekapKecamatan(
+    RekapKecamatanModel data, {
+    String? periodeLabel,
+    String? dibuatOleh,
+    String? namaDinas,
+  }) async {
+    final bytes = await pdfRekapKecamatanBytes(
+      data,
+      periodeLabel: periodeLabel,
+      dibuatOleh: dibuatOleh,
+      namaDinas: namaDinas,
+    );
+    await Printing.layoutPdf(
+      onLayout: (_) async => bytes,
+      name: _namaFile('rekap-kecamatan', 'pdf'),
+    );
+  }
+
+  static Future<Uint8List> pdfRekapKecamatanBytes(
+    RekapKecamatanModel data, {
+    String? periodeLabel,
+    String? dibuatOleh,
+    String? namaDinas,
+  }) async {
+    final emblem = await _loadAssetImage(AppBranding.assetPemkabEmblem);
+    final periode = (periodeLabel?.trim().isNotEmpty == true)
+        ? periodeLabel!.trim()
+        : _formatPeriode(data.dari, data.sampai);
+    final kecamatanTampil = (data.selectedKecamatan?.trim().isNotEmpty == true)
+        ? data.selectedKecamatan!.trim()
+        : 'Semua Kecamatan';
+    final r = data.ringkasan;
+    final totalTrx = data.items.fold<int>(
+      0,
+      (sum, item) => sum + item.jumlahTransaksi,
+    );
+
+    final doc = pw.Document();
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4.landscape,
+        margin: const pw.EdgeInsets.all(24),
+        footer: _footer,
+        build: (context) => [
+          _kop(
+            'REKAPITULASI PENERIMAAN PAJAK POTONG HEWAN PER KECAMATAN',
+            emblem: emblem,
+            namaDinas: namaDinas,
+          ),
+          pw.SizedBox(height: 8),
+          pw.Row(
+            children: [
+              _metaPill('Kecamatan', kecamatanTampil),
+              pw.SizedBox(width: 8),
+              _metaPill('Periode', periode),
+            ],
+          ),
+          pw.SizedBox(height: 10),
+          pw.Row(
+            children: [
+              _summaryBox(
+                'Rambu Solo\'',
+                '${r.rambuSoloPesta} Pesta',
+                formatRupiah(r.rambuSoloNominal),
+              ),
+              pw.SizedBox(width: 6),
+              _summaryBox(
+                'Rambu Tuka\'',
+                '${r.rambuTukaPesta} Pesta',
+                formatRupiah(r.rambuTukaNominal),
+              ),
+              pw.SizedBox(width: 6),
+              _summaryBox(
+                'Kerbau',
+                '${r.kerbauCount} Ekor (${r.kerbauPesta} Pesta)',
+                formatRupiah(r.kerbauNominal),
+              ),
+              pw.SizedBox(width: 6),
+              _summaryBox(
+                'Babi',
+                '${r.babiCount} Ekor (${r.babiPesta} Pesta)',
+                formatRupiah(r.babiNominal),
+              ),
+              pw.SizedBox(width: 6),
+              _summaryBox(
+                'Total Penerimaan',
+                '${r.totalPesta} Pesta',
+                formatRupiah(r.totalPenerimaan),
+                highlight: true,
+              ),
+            ],
+          ),
+          pw.SizedBox(height: 12),
+          if (data.items.isEmpty)
+            _emptyBox('Tidak ada data penerimaan pada filter yang dipilih.')
+          else
+            _styledTable(
+              headers: const [
+                'No',
+                'Tanggal',
+                'Nama Pesta',
+                'Kategori',
+                'Kecamatan',
+                'Tangkean Sura\'',
+                'Trx',
+                'Nilai Pajak',
+                'Keterangan',
+              ],
+              data: [
+                ...data.items.asMap().entries.map((entry) {
+                  final idx = entry.key;
+                  final item = entry.value;
+                  final no = item.no > 0 ? item.no : idx + 1;
+                  return [
+                    '$no',
+                    formatTanggal(item.tanggal),
+                    item.namaPesta.isEmpty ? '-' : item.namaPesta,
+                    item.kategoriLabel,
+                    item.kecamatan.isEmpty ? '-' : item.kecamatan,
+                    item.jenisTangkeanSura.isEmpty
+                        ? '-'
+                        : item.jenisTangkeanSura,
+                    '${item.jumlahTransaksi}',
+                    formatRupiah(item.nilaiPajak),
+                    item.keterangan.isEmpty ? '-' : item.keterangan,
+                  ];
+                }),
+                [
+                  '',
+                  '',
+                  'TOTAL (${r.totalPesta} Pesta)',
+                  '',
+                  '',
+                  '',
+                  '$totalTrx',
+                  formatRupiah(r.totalPenerimaan),
+                  '',
+                ],
+              ],
+              headerFontSize: 8,
+              cellFontSize: 7.5,
+              cellPadding: const pw.EdgeInsets.symmetric(
+                horizontal: 5,
+                vertical: 4,
+              ),
+              highlightRowIndex: data.items.length + 1,
+              cellAlignments: const {
+                0: pw.Alignment.center,
+                1: pw.Alignment.centerLeft,
+                2: pw.Alignment.centerLeft,
+                3: pw.Alignment.centerLeft,
+                4: pw.Alignment.centerLeft,
+                5: pw.Alignment.centerLeft,
+                6: pw.Alignment.centerRight,
+                7: pw.Alignment.centerRight,
+                8: pw.Alignment.centerLeft,
+              },
+              columnWidths: const {
+                0: pw.FixedColumnWidth(24),
+                1: pw.FlexColumnWidth(1.1),
+                2: pw.FlexColumnWidth(2.2),
+                3: pw.FlexColumnWidth(1.1),
+                4: pw.FlexColumnWidth(1.2),
+                5: pw.FlexColumnWidth(1.3),
+                6: pw.FixedColumnWidth(30),
+                7: pw.FlexColumnWidth(1.3),
+                8: pw.FlexColumnWidth(1.6),
+              },
+            ),
+          pw.SizedBox(height: 18),
+          _tandaTangan(dibuatOleh),
+        ],
+      ),
+    );
+    return doc.save();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Rekap Penerimaan Per Penyetor (Photo 3)
+  // ---------------------------------------------------------------------------
+
+  static Future<void> shareRekapPenyetorPdf(
+    RekapPenyetorModel data, {
+    String? periodeLabel,
+    String? dibuatOleh,
+    String? namaDinas,
+  }) async {
+    final bytes = await pdfRekapPenyetorBytes(
+      data,
+      periodeLabel: periodeLabel,
+      dibuatOleh: dibuatOleh,
+      namaDinas: namaDinas,
+    );
+    await Printing.sharePdf(
+      bytes: bytes,
+      filename: _namaFile('rekap-penyetor', 'pdf'),
+    );
+  }
+
+  static Future<void> printRekapPenyetor(
+    RekapPenyetorModel data, {
+    String? periodeLabel,
+    String? dibuatOleh,
+    String? namaDinas,
+  }) async {
+    final bytes = await pdfRekapPenyetorBytes(
+      data,
+      periodeLabel: periodeLabel,
+      dibuatOleh: dibuatOleh,
+      namaDinas: namaDinas,
+    );
+    await Printing.layoutPdf(
+      onLayout: (_) async => bytes,
+      name: _namaFile('rekap-penyetor', 'pdf'),
+    );
+  }
+
+  static Future<Uint8List> pdfRekapPenyetorBytes(
+    RekapPenyetorModel data, {
+    String? periodeLabel,
+    String? dibuatOleh,
+    String? namaDinas,
+  }) async {
+    final emblem = await _loadAssetImage(AppBranding.assetPemkabEmblem);
+    final periode = (periodeLabel?.trim().isNotEmpty == true)
+        ? periodeLabel!.trim()
+        : _formatPeriode(data.dari, data.sampai);
+    final kecamatanTampil = (data.selectedKecamatan?.trim().isNotEmpty == true)
+        ? data.selectedKecamatan!.trim()
+        : 'Semua Kecamatan';
+    final r = data.ringkasan;
+
+    final doc = pw.Document();
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4.landscape,
+        margin: const pw.EdgeInsets.all(24),
+        footer: _footer,
+        build: (context) => [
+          _kop(
+            'REKAPITULASI PENERIMAAN PAJAK POTONG HEWAN PER PENYETOR',
+            emblem: emblem,
+            namaDinas: namaDinas,
+          ),
+          pw.SizedBox(height: 8),
+          pw.Row(
+            children: [
+              _metaPill('Periode', periode),
+              pw.SizedBox(width: 8),
+              _metaPill('Kecamatan', kecamatanTampil),
+            ],
+          ),
+          pw.SizedBox(height: 10),
+          pw.Row(
+            children: [
+              _summaryBox(
+                'Kerbau',
+                '${r.kerbauCount} Ekor x ${formatRupiah(r.kerbauTarif)}',
+                formatRupiah(r.kerbauTotal),
+              ),
+              pw.SizedBox(width: 6),
+              _summaryBox(
+                'Babi',
+                '${r.babiCount} Ekor x ${formatRupiah(r.babiTarif)}',
+                formatRupiah(r.babiTotal),
+              ),
+              pw.SizedBox(width: 6),
+              _summaryBox(
+                'Penerimaan Pajak',
+                '${r.totalTransaksi} Transaksi',
+                formatRupiah(r.totalPenerimaan),
+              ),
+              pw.SizedBox(width: 6),
+              _summaryBox(
+                'Total Biaya Admin',
+                'Layanan System',
+                formatRupiah(r.totalBiayaAdmin),
+              ),
+              pw.SizedBox(width: 6),
+              _summaryBox(
+                'Total Bayar Semua',
+                'Pajak + Biaya Admin',
+                formatRupiah(r.totalBayarSemua),
+                highlight: true,
+              ),
+            ],
+          ),
+          pw.SizedBox(height: 12),
+          if (data.items.isEmpty)
+            _emptyBox('Tidak ada transaksi penyetor pada filter yang dipilih.')
+          else
+            _styledTable(
+              headers: const [
+                'No',
+                'Tanggal',
+                'Kode Struk',
+                'Nama Penyetor',
+                'Acara / Kec.',
+                'Tangkean',
+                'Tarif Pajak',
+                'Nilai Pajak',
+                'Biaya Admin',
+                'Total Bayar',
+                'Keterangan',
+              ],
+              data: [
+                ...data.items.asMap().entries.map((entry) {
+                  final idx = entry.key;
+                  final item = entry.value;
+                  final no = item.no > 0 ? item.no : idx + 1;
+                  final acaraParts = [
+                    if (item.namaPesta.trim().isNotEmpty) item.namaPesta.trim(),
+                    if (item.kecamatan.trim().isNotEmpty) item.kecamatan.trim(),
+                  ];
+                  return [
+                    '$no',
+                    formatTanggal(item.tanggal),
+                    item.kodeStruk.isEmpty ? '-' : item.kodeStruk,
+                    item.namaPenyetor.isEmpty ? '-' : item.namaPenyetor,
+                    acaraParts.isEmpty ? '-' : acaraParts.join(' • '),
+                    item.jenisTangkeanSura.isEmpty
+                        ? '-'
+                        : item.jenisTangkeanSura,
+                    formatRupiah(item.tarifPajak),
+                    formatRupiah(item.nilaiPajak),
+                    formatRupiah(item.biayaAdmin),
+                    formatRupiah(item.totalBayar),
+                    item.keterangan.isEmpty ? '-' : item.keterangan,
+                  ];
+                }),
+                [
+                  '',
+                  '',
+                  '',
+                  'TOTAL (${r.totalTransaksi} Trx)',
+                  '',
+                  '',
+                  '',
+                  formatRupiah(r.totalPenerimaan),
+                  formatRupiah(r.totalBiayaAdmin),
+                  formatRupiah(r.totalBayarSemua),
+                  '',
+                ],
+              ],
+              headerFontSize: 7.5,
+              cellFontSize: 7.2,
+              cellPadding: const pw.EdgeInsets.symmetric(
+                horizontal: 4,
+                vertical: 4,
+              ),
+              highlightRowIndex: data.items.length + 1,
+              cellAlignments: const {
+                0: pw.Alignment.center,
+                1: pw.Alignment.centerLeft,
+                2: pw.Alignment.centerLeft,
+                3: pw.Alignment.centerLeft,
+                4: pw.Alignment.centerLeft,
+                5: pw.Alignment.center,
+                6: pw.Alignment.centerRight,
+                7: pw.Alignment.centerRight,
+                8: pw.Alignment.centerRight,
+                9: pw.Alignment.centerRight,
+                10: pw.Alignment.centerLeft,
+              },
+              columnWidths: const {
+                0: pw.FixedColumnWidth(22),
+                1: pw.FlexColumnWidth(1.0),
+                2: pw.FlexColumnWidth(1.3),
+                3: pw.FlexColumnWidth(1.4),
+                4: pw.FlexColumnWidth(1.6),
+                5: pw.FlexColumnWidth(0.8),
+                6: pw.FlexColumnWidth(1.0),
+                7: pw.FlexColumnWidth(1.0),
+                8: pw.FlexColumnWidth(0.9),
+                9: pw.FlexColumnWidth(1.1),
+                10: pw.FlexColumnWidth(1.2),
+              },
+            ),
+          pw.SizedBox(height: 18),
+          _tandaTangan(dibuatOleh),
+        ],
+      ),
+    );
+    return doc.save();
   }
 
   // ---------------------------------------------------------------------------
@@ -73,6 +857,7 @@ class LaporanExportService {
     LaporanAcaraModel data, {
     String? dibuatOleh,
   }) async {
+    final emblem = await _loadAssetImage(AppBranding.assetPemkabEmblem);
     final doc = pw.Document();
     final pesta = data.pesta;
     final ringkasan = data.ringkasan;
@@ -85,7 +870,7 @@ class LaporanExportService {
         margin: const pw.EdgeInsets.all(28),
         footer: _footer,
         build: (context) => [
-          _kop('LAPORAN PEMASUKAN PAJAK POTONG HEWAN'),
+          _kop('LAPORAN PEMASUKAN PAJAK POTONG HEWAN', emblem: emblem),
           pw.SizedBox(height: 12),
           _infoGrid([
             ['Nama pesta', pesta.namaPesta],
@@ -100,7 +885,11 @@ class LaporanExportService {
           pw.SizedBox(height: 16),
           pw.Text(
             'Rincian transaksi lunas',
-            style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
+            style: pw.TextStyle(
+              fontSize: 11,
+              fontWeight: pw.FontWeight.bold,
+              color: _royalBlueDeep,
+            ),
           ),
           pw.SizedBox(height: 6),
           if (lunas.isEmpty)
@@ -114,7 +903,11 @@ class LaporanExportService {
             pw.SizedBox(height: 12),
             pw.Text(
               'Transaksi menunggu & void (tidak dihitung dalam total)',
-              style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
+              style: pw.TextStyle(
+                fontSize: 11,
+                fontWeight: pw.FontWeight.bold,
+                color: _royalBlueDeep,
+              ),
             ),
             pw.SizedBox(height: 6),
             _tabelTransaksi(nonLunas),
@@ -123,7 +916,11 @@ class LaporanExportService {
           if (ringkasan.perPetugas.isNotEmpty) ...[
             pw.Text(
               'Penerima per petugas (lunas)',
-              style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
+              style: pw.TextStyle(
+                fontSize: 11,
+                fontWeight: pw.FontWeight.bold,
+                color: _royalBlueDeep,
+              ),
             ),
             pw.SizedBox(height: 6),
             _tabelPetugas(ringkasan.perPetugas),
@@ -274,6 +1071,7 @@ class LaporanExportService {
     RekapAcaraModel? rincian, {
     String? dibuatOleh,
   }) async {
+    final emblem = await _loadAssetImage(AppBranding.assetPemkabEmblem);
     final doc = pw.Document();
     final judul = data.mode == 'tahun' ? 'REKAP TAHUNAN' : 'REKAP BULANAN';
 
@@ -283,7 +1081,7 @@ class LaporanExportService {
         margin: const pw.EdgeInsets.all(28),
         footer: _footer,
         build: (context) => [
-          _kop('$judul PEMASUKAN PAJAK POTONG HEWAN'),
+          _kop('$judul PEMASUKAN PAJAK POTONG HEWAN', emblem: emblem),
           pw.SizedBox(height: 6),
           pw.Text(
             'Periode ${formatTanggal(data.dari)} s/d ${formatTanggal(data.sampai)}',
@@ -293,7 +1091,11 @@ class LaporanExportService {
           pw.Text(
             'Total pemasukan: ${formatRupiah(data.total.total)} '
             '(${data.total.jumlahTransaksi} transaksi lunas)',
-            style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
+            style: pw.TextStyle(
+              fontSize: 11,
+              fontWeight: pw.FontWeight.bold,
+              color: _royalBlueDeep,
+            ),
           ),
           pw.SizedBox(height: 10),
           _tabelRekap(data),
@@ -308,7 +1110,11 @@ class LaporanExportService {
             pw.Text(
               'Rincian acara ${rincian.label}'
               '${rincian.kategori == null ? '' : ' - ${_labelKategori(rincian.kategori!)}'}',
-              style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
+              style: pw.TextStyle(
+                fontSize: 11,
+                fontWeight: pw.FontWeight.bold,
+                color: _royalBlueDeep,
+              ),
             ),
             pw.SizedBox(height: 6),
             _tabelRincianAcara(rincian),
@@ -431,44 +1237,317 @@ class LaporanExportService {
   // ---------------------------------------------------------------------------
 
   static pw.Widget _footer(pw.Context context) {
-    return pw.Align(
-      alignment: pw.Alignment.centerRight,
-      child: pw.Text(
-        'Halaman ${context.pageNumber} dari ${context.pagesCount}',
-        style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600),
-      ),
-    );
-  }
-
-  static pw.Widget _kop(String judul) {
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+    return pw.Row(
+      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
       children: [
         pw.Text(
-          'PEMERINTAH KABUPATEN TANA TORAJA',
-          textAlign: pw.TextAlign.center,
-          style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
+          AppBranding.appName,
+          style: const pw.TextStyle(fontSize: 7.5, color: _textMuted),
         ),
         pw.Text(
-          'DINAS PENDAPATAN DAERAH',
-          textAlign: pw.TextAlign.center,
-          style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
-        ),
-        pw.SizedBox(height: 6),
-        pw.Container(height: 2, color: PdfColors.black),
-        pw.SizedBox(height: 8),
-        pw.Text(
-          judul,
-          textAlign: pw.TextAlign.center,
-          style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
+          'Halaman ${context.pageNumber} dari ${context.pagesCount}',
+          style: const pw.TextStyle(fontSize: 7.5, color: _textMuted),
         ),
       ],
     );
   }
 
+  static pw.Widget _kopHeader({
+    pw.ImageProvider? emblem,
+    String? namaDinas,
+    String? status,
+  }) {
+    final dinasLabel = (namaDinas?.trim().isNotEmpty == true)
+        ? namaDinas!.trim()
+        : AppBranding.defaultDinasName;
+
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.center,
+          children: [
+            if (emblem != null) ...[
+              pw.Image(emblem, width: 42, height: 42),
+              pw.SizedBox(width: 10),
+            ],
+            pw.Expanded(
+              child: pw.Column(
+                crossAxisAlignment: emblem != null
+                    ? pw.CrossAxisAlignment.start
+                    : pw.CrossAxisAlignment.center,
+                children: [
+                  pw.Text(
+                    AppBranding.pemkabCaps,
+                    style: pw.TextStyle(
+                      fontSize: 11,
+                      fontWeight: pw.FontWeight.bold,
+                      color: _royalBlueDeep,
+                    ),
+                  ),
+                  pw.SizedBox(height: 1),
+                  pw.Text(
+                    dinasLabel.toUpperCase(),
+                    style: pw.TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: pw.FontWeight.bold,
+                      color: _royalBlue,
+                    ),
+                  ),
+                  pw.SizedBox(height: 1),
+                  pw.Text(
+                    AppBranding.appName,
+                    style: pw.TextStyle(
+                      fontSize: 8.5,
+                      fontStyle: pw.FontStyle.italic,
+                      color: _textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (status != null && status.isNotEmpty) ...[
+              pw.SizedBox(width: 8),
+              _statusBadge(status),
+            ],
+          ],
+        ),
+        pw.SizedBox(height: 6),
+        pw.Container(height: 2.5, color: _royalBlue),
+        pw.Container(height: 1.2, color: _gold),
+      ],
+    );
+  }
+
+  static pw.Widget _kop(
+    String judul, {
+    pw.ImageProvider? emblem,
+    String? namaDinas,
+  }) {
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        _kopHeader(emblem: emblem, namaDinas: namaDinas),
+        pw.SizedBox(height: 8),
+        pw.Container(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: pw.BoxDecoration(
+            color: _skyTint,
+            borderRadius: pw.BorderRadius.circular(4),
+          ),
+          child: pw.Text(
+            judul,
+            textAlign: pw.TextAlign.center,
+            style: pw.TextStyle(
+              fontSize: 12,
+              fontWeight: pw.FontWeight.bold,
+              color: _royalBlueDeep,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  static pw.Widget _statusBadge(String status) {
+    final normalized = status.toUpperCase();
+    final PdfColor bg;
+    final PdfColor fg;
+    if (normalized == 'LUNAS') {
+      bg = const PdfColor.fromInt(0xFFDCFCE7);
+      fg = const PdfColor.fromInt(0xFF166534);
+    } else if (normalized == 'VOID') {
+      bg = const PdfColor.fromInt(0xFFFEE2E2);
+      fg = const PdfColor.fromInt(0xFF991B1B);
+    } else {
+      bg = const PdfColor.fromInt(0xFFFEF3C7);
+      fg = const PdfColor.fromInt(0xFF92400E);
+    }
+    return pw.Container(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: pw.BoxDecoration(
+        color: bg,
+        borderRadius: pw.BorderRadius.circular(12),
+        border: pw.Border.all(color: fg, width: 0.6),
+      ),
+      child: pw.Text(
+        _statusLabel(normalized).toUpperCase(),
+        style: pw.TextStyle(
+          fontSize: 8.5,
+          fontWeight: pw.FontWeight.bold,
+          color: fg,
+        ),
+      ),
+    );
+  }
+
+  static pw.Widget _buktiKvRow(
+    String label,
+    String value, {
+    bool boldValue = false,
+    PdfColor valueColor = _textDark,
+  }) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(vertical: 3.5),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.SizedBox(
+            width: 170,
+            child: pw.Text(
+              label,
+              style: const pw.TextStyle(fontSize: 9, color: _textMuted),
+            ),
+          ),
+          pw.Text(
+            ':  ',
+            style: const pw.TextStyle(fontSize: 9, color: _textMuted),
+          ),
+          pw.Expanded(
+            child: pw.Text(
+              value.isEmpty ? '-' : value,
+              style: pw.TextStyle(
+                fontSize: 9.5,
+                fontWeight: boldValue
+                    ? pw.FontWeight.bold
+                    : pw.FontWeight.normal,
+                color: valueColor,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _dashedDivider() {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(vertical: 8),
+      child: pw.LayoutBuilder(
+        builder: (context, constraints) {
+          final rawWidth = constraints?.maxWidth;
+          final width = (rawWidth != null && rawWidth.isFinite && rawWidth > 0)
+              ? rawWidth
+              : 420.0;
+          const dashWidth = 4.0;
+          const gapWidth = 3.0;
+          final count = (width / (dashWidth + gapWidth)).floor().clamp(12, 140);
+          return pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: List.generate(
+              count,
+              (_) => pw.Container(
+                width: dashWidth,
+                height: 0.8,
+                color: _borderColor,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  static pw.Widget _metaPill(String label, String value) {
+    return pw.Container(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: pw.BoxDecoration(
+        color: _skyTint,
+        borderRadius: pw.BorderRadius.circular(4),
+        border: pw.Border.all(color: _borderColor, width: 0.6),
+      ),
+      child: pw.RichText(
+        text: pw.TextSpan(
+          children: [
+            pw.TextSpan(
+              text: '$label: ',
+              style: const pw.TextStyle(fontSize: 8.5, color: _textMuted),
+            ),
+            pw.TextSpan(
+              text: value,
+              style: pw.TextStyle(
+                fontSize: 8.5,
+                fontWeight: pw.FontWeight.bold,
+                color: _royalBlueDeep,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static pw.Widget _summaryBox(
+    String title,
+    String subtitle,
+    String amount, {
+    bool highlight = false,
+  }) {
+    return pw.Expanded(
+      child: pw.Container(
+        padding: const pw.EdgeInsets.all(8),
+        decoration: pw.BoxDecoration(
+          color: highlight ? _royalBlueDeep : _skyTint,
+          borderRadius: pw.BorderRadius.circular(5),
+          border: pw.Border.all(
+            color: highlight ? _royalBlueDeep : _borderColor,
+            width: 0.6,
+          ),
+        ),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              title,
+              style: pw.TextStyle(
+                fontSize: 7.5,
+                fontWeight: pw.FontWeight.bold,
+                color: highlight ? _gold : _royalBlue,
+              ),
+            ),
+            pw.SizedBox(height: 2),
+            pw.Text(
+              subtitle,
+              style: pw.TextStyle(
+                fontSize: 7.5,
+                color: highlight ? PdfColors.white : _textMuted,
+              ),
+            ),
+            pw.SizedBox(height: 3),
+            pw.Text(
+              amount,
+              style: pw.TextStyle(
+                fontSize: 10,
+                fontWeight: pw.FontWeight.bold,
+                color: highlight ? PdfColors.white : _royalBlueDeep,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static pw.Widget _emptyBox(String message) {
+    return pw.Container(
+      width: double.infinity,
+      padding: const pw.EdgeInsets.all(16),
+      decoration: pw.BoxDecoration(
+        color: _zebraBg,
+        borderRadius: pw.BorderRadius.circular(5),
+        border: pw.Border.all(color: _borderColor, width: 0.6),
+      ),
+      child: pw.Text(
+        message,
+        textAlign: pw.TextAlign.center,
+        style: const pw.TextStyle(fontSize: 9, color: _textMuted),
+      ),
+    );
+  }
+
   static pw.Widget _infoGrid(List<List<String>> baris) {
     return pw.Table(
-      border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+      border: pw.TableBorder.all(color: _borderColor, width: 0.5),
       columnWidths: const {
         0: pw.FixedColumnWidth(110),
         1: pw.FlexColumnWidth(),
@@ -477,13 +1556,15 @@ class LaporanExportService {
           .map(
             (item) => pw.TableRow(
               children: [
-                pw.Padding(
+                pw.Container(
+                  color: _skyTint,
                   padding: const pw.EdgeInsets.all(5),
                   child: pw.Text(
                     item[0],
                     style: pw.TextStyle(
                       fontSize: 9,
                       fontWeight: pw.FontWeight.bold,
+                      color: _royalBlueDeep,
                     ),
                   ),
                 ),
@@ -491,7 +1572,7 @@ class LaporanExportService {
                   padding: const pw.EdgeInsets.all(5),
                   child: pw.Text(
                     item[1],
-                    style: const pw.TextStyle(fontSize: 9),
+                    style: const pw.TextStyle(fontSize: 9, color: _textDark),
                   ),
                 ),
               ],
@@ -503,23 +1584,27 @@ class LaporanExportService {
 
   static pw.Widget _ringkasanAcara(RingkasanAcaraModel ringkasan) {
     final kotak = <pw.Widget>[];
-    void tambah(String label, String nilai) {
+    void tambah(String label, String nilai, {bool highlight = false}) {
       kotak.add(
         pw.Expanded(
           child: pw.Container(
             padding: const pw.EdgeInsets.all(8),
             decoration: pw.BoxDecoration(
-              color: PdfColors.grey100,
+              color: highlight ? _royalBlueDeep : _skyTint,
               borderRadius: pw.BorderRadius.circular(4),
+              border: pw.Border.all(
+                color: highlight ? _royalBlueDeep : _borderColor,
+                width: 0.5,
+              ),
             ),
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
                 pw.Text(
                   label,
-                  style: const pw.TextStyle(
+                  style: pw.TextStyle(
                     fontSize: 8,
-                    color: PdfColors.grey700,
+                    color: highlight ? _gold : _textMuted,
                   ),
                 ),
                 pw.SizedBox(height: 2),
@@ -528,6 +1613,7 @@ class LaporanExportService {
                   style: pw.TextStyle(
                     fontSize: 11,
                     fontWeight: pw.FontWeight.bold,
+                    color: highlight ? PdfColors.white : _royalBlueDeep,
                   ),
                 ),
               ],
@@ -537,7 +1623,11 @@ class LaporanExportService {
       );
     }
 
-    tambah('Total lunas', formatRupiah(ringkasan.totalNominal));
+    tambah(
+      'Total lunas',
+      formatRupiah(ringkasan.totalNominal),
+      highlight: true,
+    );
     tambah('Transaksi lunas', '${ringkasan.jumlahLunas}');
     tambah('Menunggu', '${ringkasan.jumlahPending}');
     tambah('Void', '${ringkasan.jumlahVoid}');
@@ -555,18 +1645,52 @@ class LaporanExportService {
     );
   }
 
-  static pw.Widget _tabelTransaksi(List<TransaksiAcaraModel> transaksi) {
-    final headers = [
-      'Kode struk',
-      'Hewan',
-      'Nominal',
-      'Metode',
-      'Status',
-      'Petugas',
-      'Waktu',
-    ];
+  static pw.Widget _styledTable({
+    required List<String> headers,
+    required List<List<String>> data,
+    double headerFontSize = 8,
+    double cellFontSize = 8,
+    pw.EdgeInsets cellPadding = const pw.EdgeInsets.all(5),
+    Map<int, pw.Alignment> cellAlignments = const {},
+    Map<int, pw.TableColumnWidth>? columnWidths,
+    int? highlightRowIndex,
+  }) {
     return pw.TableHelper.fromTextArray(
       headers: headers,
+      data: data,
+      headerStyle: pw.TextStyle(
+        fontSize: headerFontSize,
+        fontWeight: pw.FontWeight.bold,
+        color: PdfColors.white,
+      ),
+      cellStyle: pw.TextStyle(fontSize: cellFontSize, color: _textDark),
+      headerDecoration: const pw.BoxDecoration(color: _royalBlue),
+      cellDecoration: (index, rowData, rowNum) {
+        if (highlightRowIndex != null && rowNum == highlightRowIndex) {
+          return const pw.BoxDecoration(color: _skyTint);
+        }
+        return pw.BoxDecoration(
+          color: rowNum.isEven ? PdfColors.white : _zebraBg,
+        );
+      },
+      cellPadding: cellPadding,
+      border: pw.TableBorder.all(color: _borderColor, width: 0.4),
+      cellAlignments: cellAlignments,
+      columnWidths: columnWidths,
+    );
+  }
+
+  static pw.Widget _tabelTransaksi(List<TransaksiAcaraModel> transaksi) {
+    return _styledTable(
+      headers: const [
+        'Kode struk',
+        'Hewan',
+        'Nominal',
+        'Metode',
+        'Status',
+        'Petugas',
+        'Waktu',
+      ],
       data: transaksi
           .map(
             (trx) => [
@@ -580,13 +1704,7 @@ class LaporanExportService {
             ],
           )
           .toList(),
-      headerStyle: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
-      cellStyle: const pw.TextStyle(fontSize: 8),
-      headerDecoration: const pw.BoxDecoration(color: PdfColors.grey300),
-      cellDecoration: (index, data, rowNum) => pw.BoxDecoration(
-        color: rowNum.isEven ? PdfColors.white : PdfColors.grey50,
-      ),
-      cellAlignments: {
+      cellAlignments: const {
         0: pw.Alignment.centerLeft,
         1: pw.Alignment.centerLeft,
         2: pw.Alignment.centerRight,
@@ -595,21 +1713,20 @@ class LaporanExportService {
         5: pw.Alignment.centerLeft,
         6: pw.Alignment.centerLeft,
       },
-      border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.4),
-      columnWidths: {
-        0: const pw.FlexColumnWidth(2.2),
-        1: const pw.FlexColumnWidth(1),
-        2: const pw.FlexColumnWidth(1.2),
-        3: const pw.FlexColumnWidth(1),
-        4: const pw.FlexColumnWidth(1),
-        5: const pw.FlexColumnWidth(1.6),
-        6: const pw.FlexColumnWidth(1.6),
+      columnWidths: const {
+        0: pw.FlexColumnWidth(2.2),
+        1: pw.FlexColumnWidth(1),
+        2: pw.FlexColumnWidth(1.2),
+        3: pw.FlexColumnWidth(1),
+        4: pw.FlexColumnWidth(1),
+        5: pw.FlexColumnWidth(1.6),
+        6: pw.FlexColumnWidth(1.6),
       },
     );
   }
 
   static pw.Widget _tabelPetugas(List<PetugasPenerimaModel> petugas) {
-    return pw.TableHelper.fromTextArray(
+    return _styledTable(
       headers: const ['Petugas', 'Email', 'Transaksi', 'Total'],
       data: petugas
           .map(
@@ -621,11 +1738,7 @@ class LaporanExportService {
             ],
           )
           .toList(),
-      headerStyle: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
-      cellStyle: const pw.TextStyle(fontSize: 8),
-      headerDecoration: const pw.BoxDecoration(color: PdfColors.grey300),
-      border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.4),
-      cellAlignments: {
+      cellAlignments: const {
         2: pw.Alignment.centerRight,
         3: pw.Alignment.centerRight,
       },
@@ -633,7 +1746,7 @@ class LaporanExportService {
   }
 
   static pw.Widget _tabelRekap(LaporanRekapModel data) {
-    return pw.TableHelper.fromTextArray(
+    return _styledTable(
       headers: const [
         'Periode',
         'Rambu Solo',
@@ -659,11 +1772,8 @@ class LaporanExportService {
           formatRupiah(data.total.total),
         ],
       ],
-      headerStyle: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
-      cellStyle: const pw.TextStyle(fontSize: 8),
-      headerDecoration: const pw.BoxDecoration(color: PdfColors.grey300),
-      border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.4),
-      cellAlignments: {
+      highlightRowIndex: data.periode.length + 1,
+      cellAlignments: const {
         0: pw.Alignment.centerLeft,
         1: pw.Alignment.centerRight,
         2: pw.Alignment.centerRight,
@@ -674,7 +1784,7 @@ class LaporanExportService {
   }
 
   static pw.Widget _tabelRincianAcara(RekapAcaraModel rincian) {
-    return pw.TableHelper.fromTextArray(
+    return _styledTable(
       headers: const [
         'Nama pesta',
         'Kategori',
@@ -696,11 +1806,8 @@ class LaporanExportService {
         ),
         ['TOTAL', '', '', '', '', formatRupiah(rincian.total)],
       ],
-      headerStyle: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
-      cellStyle: const pw.TextStyle(fontSize: 8),
-      headerDecoration: const pw.BoxDecoration(color: PdfColors.grey300),
-      border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.4),
-      cellAlignments: {
+      highlightRowIndex: rincian.acara.length + 1,
+      cellAlignments: const {
         4: pw.Alignment.centerRight,
         5: pw.Alignment.centerRight,
       },
@@ -720,7 +1827,10 @@ class LaporanExportService {
               dibuatOleh ?? '(...................)',
               style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
             ),
-            pw.Text('Petugas Pajak', style: const pw.TextStyle(fontSize: 8)),
+            pw.Text(
+              'Petugas Pajak',
+              style: const pw.TextStyle(fontSize: 8, color: _textMuted),
+            ),
           ],
         ),
         pw.Column(
@@ -731,7 +1841,10 @@ class LaporanExportService {
               '(...................)',
               style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
             ),
-            pw.Text('Pimpinan', style: const pw.TextStyle(fontSize: 8)),
+            pw.Text(
+              'Pimpinan',
+              style: const pw.TextStyle(fontSize: 8, color: _textMuted),
+            ),
           ],
         ),
       ],

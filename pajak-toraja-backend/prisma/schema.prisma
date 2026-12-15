@@ -80,9 +80,11 @@ model Pesta {
   clientRef      String?     @unique @map("client_ref")
   namaPesta      String      @map("nama_pesta")
   tanggalAcara   DateTime    @map("tanggal_acara")
+  tanggalSelesai DateTime?   @map("tanggal_selesai")
   namaPemilik    String      @map("nama_pemilik")
   nik            String?
   alamat         String
+  alamatPesta    String?     @db.Text @map("alamat_pesta")
   noHp           String      @map("no_hp")
   kecamatan      String
   lembang        String
@@ -106,22 +108,30 @@ model Pesta {
 }
 
 model Transaksi {
-  id         Int       @id @default(autoincrement())
-  clientRef  String?   @unique @map("client_ref")
-  kodeStruk  String    @unique @map("kode_struk")
-  pestaId    Int       @map("pesta_id")
-  petugasId  Int       @map("petugas_id")
-  jenisHewan String    @map("jenis_hewan")
-  nominal    Int
-  metode     String
-  status     String    @default("PENDING")
-  gatewayRef String?   @map("gateway_ref")
-  paidAt     DateTime? @map("paid_at")
-  voidReason String?   @map("void_reason")
-  voidBy     Int?      @map("void_by")
-  voidAt     DateTime? @map("void_at")
-  createdAt  DateTime  @default(now()) @map("created_at")
-  updatedAt  DateTime  @updatedAt @map("updated_at")
+  id               Int       @id @default(autoincrement())
+  clientRef        String?   @unique @map("client_ref")
+  kodeStruk        String    @unique @map("kode_struk")
+  pestaId          Int       @map("pesta_id")
+  petugasId        Int       @map("petugas_id")
+  jenisHewan       String    @map("jenis_hewan")
+  nominal          Int
+  metode           String
+  status           String    @default("PENDING")
+  gatewayRef       String?   @map("gateway_ref")
+  paidAt           DateTime? @map("paid_at")
+  voidReason       String?   @map("void_reason")
+  voidBy           Int?      @map("void_by")
+  voidAt           DateTime? @map("void_at")
+  wajibPajakNama   String?   @map("wajib_pajak_nama")
+  wajibPajakAlamat String?   @db.Text @map("wajib_pajak_alamat")
+  wajibPajakHp     String?   @map("wajib_pajak_hp")
+  yangDituju       String?   @map("yang_dituju")
+  untukKeperluan   String?   @map("untuk_keperluan")
+  keterangan       String?   @db.Text
+  biayaAdmin       Int       @default(0) @map("biaya_admin")
+  totalBayar       Int?      @map("total_bayar")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
 
   pesta   Pesta @relation(fields: [pestaId], references: [id])
   petugas User  @relation("PetugasTransaksi", fields: [petugasId], references: [id])

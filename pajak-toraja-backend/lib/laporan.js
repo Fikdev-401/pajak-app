@@ -338,6 +338,379 @@ function bangunRekapAcara(transaksi) {
     };
 }
 
+function teksTerisi(value) {
+    if (value === null || value === undefined) return '';
+    return String(value).trim();
+}
+
+function kunciKecamatan(value) {
+    return teksTerisi(value).toLowerCase();
+}
+
+function bangunPetaKecamatan(daftarPesta) {
+    const map = new Map();
+    for (const pesta of daftarPesta) {
+        const nama = teksTerisi(pesta && pesta.kecamatan);
+        if (!nama) continue;
+        const kunci = nama.toLowerCase();
+        if (!map.has(kunci)) map.set(kunci, nama);
+    }
+    const list = [...map.values()].sort((a, b) => a.localeCompare(b, 'id'));
+    return { map, list };
+}
+
+function pilihKecamatan(kecamatan, kecamatanMap) {
+    const trimmed = teksTerisi(kecamatan);
+    if (!trimmed) return null;
+    return kecamatanMap.get(trimmed.toLowerCase()) || trimmed;
+}
+
+function parseBatasTanggal(value, offset = 0, akhirHari = false) {
+    if (!value) return null;
+    if (value instanceof Date) {
+        return Number.isNaN(value.getTime()) ? null : value;
+    }
+    const teks = teksTerisi(value);
+    if (!teks) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(teks)) {
+        return parseTanggalLokal(teks, offset, akhirHari);
+    }
+    const parsed = new Date(teks);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function dalamRentangBayar(item, dariDate, sampaiDate) {
+    if (!dariDate && !sampaiDate) return true;
+    const tgl = tanggalBayar(item);
+    if (!tgl) return true;
+    const instant = tgl instanceof Date ? tgl : new Date(tgl);
+    if (Number.isNaN(instant.getTime())) return true;
+    if (dariDate && instant < dariDate) return false;
+    if (sampaiDate && instant > sampaiDate) return false;
+    return true;
+}
+
+function labelJenisTangkeanSura(jenisHewan) {
+    const kode = teksTerisi(jenisHewan).toUpperCase();
+    if (kode === 'KERBAU') return 'Kerbau';
+    if (kode === 'BABI') return 'Babi';
+    return teksTerisi(jenisHewan) || '-';
+}
+
+function ringkasJenisHewanSet(jenisSet) {
+    const hasKerbau = jenisSet.has('KERBAU');
+    const hasBabi = jenisSet.has('BABI');
+    if (hasKerbau && hasBabi) return 'Kerbau & Babi';
+    if (hasKerbau) return 'Kerbau';
+    if (hasBabi) return 'Babi';
+    if (jenisSet.size > 0) return [...jenisSet].map(labelJenisTangkeanSura).join(' & ');
+    return '-';
+}
+
+function ambilTarif(tarifMap, jenisUpper, jenisAsli) {
+    if (!tarifMap) return undefined;
+    if (tarifMap instanceof Map) {
+        return tarifMap.has(jenisUpper) ? tarifMap.get(jenisUpper) : tarifMap.get(jenisAsli);
+    }
+    return tarifMap[jenisUpper] !== undefined ? tarifMap[jenisUpper] : tarifMap[jenisAsli];
+}
+
+function waktuMs(val) {
+    if (!val) return Number.POSITIVE_INFINITY;
+    const t = val instanceof Date ? val.getTime() : new Date(val).getTime();
+    return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t;
+}
+
+function bandingUrutTanggal(tglA, idA, tglB, idB) {
+    const msA = waktuMs(tglA);
+    const msB = waktuMs(tglB);
+    if (msA !== msB) return msA < msB ? -1 : 1;
+    return (Number(idA) || 0) - (Number(idB) || 0);
+}
+
+/**
+ * Membangun rekap penerimaan pajak per kecamatan, dikelompokkan per pesta (LUNAS).
+ */
+function bangunRekapKecamatan({
+    pestaList,
+    transaksiList,
+    kecamatan,
+    dari,
+    sampai,
+    tzOffsetMinutes = 0,
+} = {}) {
+    const offset = offsetMenit(tzOffsetMinutes);
+    const dariDate = parseBatasTanggal(dari, offset, false);
+    const sampaiDate = parseBatasTanggal(sampai, offset, true);
+    const daftarPesta = Array.isArray(pestaList) ? pestaList : [];
+    const daftarTransaksi = Array.isArray(transaksiList) ? transaksiList : [];
+
+    const pestaById = new Map();
+    for (const p of daftarPesta) {
+        if (p && p.id != null) pestaById.set(p.id, p);
+    }
+    for (const tx of daftarTransaksi) {
+        if (tx && tx.pesta && tx.pesta.id != null && !pestaById.has(tx.pesta.id)) {
+            pestaById.set(tx.pesta.id, tx.pesta);
+        }
+    }
+
+    const { map: kecamatanMap, list: kecamatanList } = bangunPetaKecamatan(pestaById.values());
+    const selectedKecamatan = pilihKecamatan(kecamatan, kecamatanMap);
+    const filterKecKey = selectedKecamatan ? kunciKecamatan(selectedKecamatan) : '';
+
+    const grupPesta = new Map();
+    let kerbauCount = 0;
+    let kerbauNominal = 0;
+    let babiCount = 0;
+    let babiNominal = 0;
+
+    for (const tx of daftarTransaksi) {
+        if (!tx) continue;
+        if (tx.status && tx.status !== 'LUNAS') continue;
+        if (!dalamRentangBayar(tx, dariDate, sampaiDate)) continue;
+
+        const pestaId = tx.pestaId ?? (tx.pesta && tx.pesta.id);
+        const pesta = (pestaId != null ? pestaById.get(pestaId) : null) || tx.pesta || null;
+        if (!pesta) continue;
+
+        if (filterKecKey && kunciKecamatan(pesta.kecamatan) !== filterKecKey) continue;
+
+        const key = pesta.id != null ? pesta.id : pestaId;
+        if (!grupPesta.has(key)) {
+            const kategoriKode = kategoriDari(pesta.kategori);
+            grupPesta.set(key, {
+                pestaId: key,
+                tanggal: pesta.tanggalAcara || tanggalBayar(tx) || null,
+                namaPesta: teksTerisi(pesta.namaPesta) || '-',
+                kategori: kategoriKode || TANPA_KATEGORI,
+                kategoriLabel: KATEGORI_PESTA[kategoriKode] || 'Belum ditentukan',
+                kecamatan: teksTerisi(pesta.kecamatan) || '-',
+                jenisSet: new Set(),
+                kerbauCount: 0,
+                kerbauNominal: 0,
+                babiCount: 0,
+                babiNominal: 0,
+                nilaiPajak: 0,
+                jumlahTransaksi: 0,
+                keterangan: teksTerisi(pesta.catatan) || 'Adat',
+            });
+        }
+
+        const baris = grupPesta.get(key);
+        const nominal = Number(tx.nominal) || 0;
+        const jenisUpper = teksTerisi(tx.jenisHewan).toUpperCase();
+
+        baris.nilaiPajak += nominal;
+        baris.jumlahTransaksi += 1;
+        if (jenisUpper) baris.jenisSet.add(jenisUpper);
+
+        if (jenisUpper === 'KERBAU') {
+            baris.kerbauCount += 1;
+            baris.kerbauNominal += nominal;
+            kerbauCount += 1;
+            kerbauNominal += nominal;
+        } else if (jenisUpper === 'BABI') {
+            baris.babiCount += 1;
+            baris.babiNominal += nominal;
+            babiCount += 1;
+            babiNominal += nominal;
+        }
+    }
+
+    const urut = [...grupPesta.values()].sort((a, b) =>
+        bandingUrutTanggal(a.tanggal, a.pestaId, b.tanggal, b.pestaId),
+    );
+
+    let rambuSoloPesta = 0;
+    let rambuSoloNominal = 0;
+    let rambuTukaPesta = 0;
+    let rambuTukaNominal = 0;
+    let kerbauPesta = 0;
+    let babiPesta = 0;
+    let totalPenerimaan = 0;
+
+    const items = urut.map((entry, idx) => {
+        if (entry.kerbauCount > 0) kerbauPesta += 1;
+        if (entry.babiCount > 0) babiPesta += 1;
+        totalPenerimaan += entry.nilaiPajak;
+
+        const katKode = kategoriDari(entry.kategori);
+        const isKerbauDominan = entry.kerbauCount > 0 && entry.kerbauNominal >= entry.babiNominal;
+        if (katKode === 'RAMBU_SOLO' || (!katKode && isKerbauDominan)) {
+            rambuSoloPesta += 1;
+            rambuSoloNominal += entry.nilaiPajak;
+        } else if (katKode === 'RAMBU_TUKA') {
+            rambuTukaPesta += 1;
+            rambuTukaNominal += entry.nilaiPajak;
+        }
+
+        return {
+            no: idx + 1,
+            pestaId: entry.pestaId,
+            tanggal: entry.tanggal,
+            namaPesta: entry.namaPesta,
+            kategori: entry.kategori,
+            kategoriLabel: entry.kategoriLabel,
+            kecamatan: entry.kecamatan,
+            jenisTangkeanSura: ringkasJenisHewanSet(entry.jenisSet),
+            nilaiPajak: entry.nilaiPajak,
+            jumlahTransaksi: entry.jumlahTransaksi,
+            keterangan: entry.keterangan,
+        };
+    });
+
+    return {
+        kecamatanList,
+        selectedKecamatan,
+        dari: dariDate ? dariDate.toISOString() : dari || null,
+        sampai: sampaiDate ? sampaiDate.toISOString() : sampai || null,
+        tzOffsetMinutes: offset,
+        ringkasan: {
+            rambuSoloPesta,
+            rambuSoloNominal,
+            rambuTukaPesta,
+            rambuTukaNominal,
+            kerbauCount,
+            kerbauPesta,
+            kerbauNominal,
+            babiCount,
+            babiPesta,
+            babiNominal,
+            totalPesta: items.length,
+            totalPenerimaan,
+        },
+        items,
+    };
+}
+
+/**
+ * Membangun daftar transaksi LUNAS per penyetor (wajib pajak) dengan tarif dan biaya admin.
+ */
+function bangunRekapPenyetor({
+    transaksiList,
+    tarifMap,
+    kecamatan,
+    dari,
+    sampai,
+    tzOffsetMinutes = 0,
+} = {}) {
+    const offset = offsetMenit(tzOffsetMinutes);
+    const dariDate = parseBatasTanggal(dari, offset, false);
+    const sampaiDate = parseBatasTanggal(sampai, offset, true);
+    const daftarTransaksi = Array.isArray(transaksiList) ? transaksiList : [];
+
+    const pestaDariTx = daftarTransaksi.map((tx) => tx && tx.pesta).filter(Boolean);
+    const { map: kecamatanMap, list: kecamatanList } = bangunPetaKecamatan(pestaDariTx);
+    const selectedKecamatan = pilihKecamatan(kecamatan, kecamatanMap);
+    const filterKecKey = selectedKecamatan ? kunciKecamatan(selectedKecamatan) : '';
+
+    const tersaring = [];
+    for (const tx of daftarTransaksi) {
+        if (!tx) continue;
+        if (tx.status && tx.status !== 'LUNAS') continue;
+        if (!dalamRentangBayar(tx, dariDate, sampaiDate)) continue;
+        if (filterKecKey && kunciKecamatan(tx.pesta && tx.pesta.kecamatan) !== filterKecKey) continue;
+        tersaring.push(tx);
+    }
+
+    tersaring.sort((a, b) => bandingUrutTanggal(tanggalBayar(a), a.id, tanggalBayar(b), b.id));
+
+    const kerbauTarifRaw = ambilTarif(tarifMap, 'KERBAU', 'kerbau');
+    const babiTarifRaw = ambilTarif(tarifMap, 'BABI', 'babi');
+    const kerbauTarif =
+        kerbauTarifRaw !== undefined && kerbauTarifRaw !== null ? Number(kerbauTarifRaw) || 0 : 0;
+    const babiTarif =
+        babiTarifRaw !== undefined && babiTarifRaw !== null ? Number(babiTarifRaw) || 0 : 0;
+
+    let kerbauCount = 0;
+    let kerbauTotal = 0;
+    let babiCount = 0;
+    let babiTotal = 0;
+    let totalPenerimaan = 0;
+    let totalBiayaAdmin = 0;
+    let totalBayarSemua = 0;
+
+    const items = tersaring.map((tx, idx) => {
+        const jenisUpper = teksTerisi(tx.jenisHewan).toUpperCase();
+        const nilaiPajak = Number(tx.nominal) || 0;
+        const tarifRaw = ambilTarif(tarifMap, jenisUpper, tx.jenisHewan);
+        const tarifPajak =
+            tarifRaw !== undefined && tarifRaw !== null && Number.isFinite(Number(tarifRaw))
+                ? Number(tarifRaw)
+                : nilaiPajak;
+        const biayaAdmin =
+            tx.biayaAdmin !== undefined && tx.biayaAdmin !== null ? Number(tx.biayaAdmin) || 0 : 0;
+        const totalBayar =
+            tx.totalBayar !== undefined && tx.totalBayar !== null
+                ? Number(tx.totalBayar) || 0
+                : nilaiPajak + biayaAdmin;
+
+        const namaPenyetor =
+            teksTerisi(tx.wajibPajakNama) ||
+            teksTerisi(tx.pesta && tx.pesta.namaPemilik) ||
+            '-';
+
+        const katKode = kategoriDari(tx.pesta && tx.pesta.kategori);
+        const fallbackKeterangan =
+            katKode === 'RAMBU_SOLO'
+                ? "Rambu Solo'"
+                : katKode === 'RAMBU_TUKA'
+                  ? 'Rambu Tuka'
+                  : 'Adat';
+        const keterangan = teksTerisi(tx.keterangan) || fallbackKeterangan;
+
+        if (jenisUpper === 'KERBAU') {
+            kerbauCount += 1;
+            kerbauTotal += nilaiPajak;
+        } else if (jenisUpper === 'BABI') {
+            babiCount += 1;
+            babiTotal += nilaiPajak;
+        }
+
+        totalPenerimaan += nilaiPajak;
+        totalBiayaAdmin += biayaAdmin;
+        totalBayarSemua += totalBayar;
+
+        return {
+            no: idx + 1,
+            transaksiId: tx.id,
+            kodeStruk: tx.kodeStruk || '-',
+            tanggal: tanggalBayar(tx),
+            namaPenyetor,
+            jenisTangkeanSura: labelJenisTangkeanSura(tx.jenisHewan),
+            tarifPajak,
+            nilaiPajak,
+            biayaAdmin,
+            totalBayar,
+            keterangan,
+            namaPesta: teksTerisi(tx.pesta && tx.pesta.namaPesta) || '-',
+            kecamatan: teksTerisi(tx.pesta && tx.pesta.kecamatan) || '-',
+        };
+    });
+
+    return {
+        kecamatanList,
+        selectedKecamatan,
+        dari: dariDate ? dariDate.toISOString() : dari || null,
+        sampai: sampaiDate ? sampaiDate.toISOString() : sampai || null,
+        tzOffsetMinutes: offset,
+        ringkasan: {
+            kerbauCount,
+            kerbauTarif,
+            kerbauTotal,
+            babiCount,
+            babiTarif,
+            babiTotal,
+            totalTransaksi: items.length,
+            totalPenerimaan,
+            totalBiayaAdmin,
+            totalBayarSemua,
+        },
+        items,
+    };
+}
+
 module.exports = {
     KATEGORI_PESTA,
     TANPA_KATEGORI,
@@ -359,4 +732,6 @@ module.exports = {
     ringkasAcara,
     bangunRekap,
     bangunRekapAcara,
+    bangunRekapKecamatan,
+    bangunRekapPenyetor,
 };

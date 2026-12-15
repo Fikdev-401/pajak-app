@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../data/models/pembayaran_model.dart';
 
 class EmptyState extends StatelessWidget {
@@ -32,19 +33,18 @@ class EmptyState extends StatelessWidget {
               width: 72,
               height: 72,
               decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer.withValues(
-                  alpha: 0.6,
-                ),
+                color: AppTheme.skyTint,
                 shape: BoxShape.circle,
+                border: Border.all(color: AppTheme.line),
               ),
-              child: Icon(icon, size: 30, color: theme.colorScheme.primary),
+              child: Icon(icon, size: 30, color: AppTheme.royalBlue),
             ),
             const SizedBox(height: 14),
             Text(
               message,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: AppTheme.muted,
               ),
             ),
             ...extra,
@@ -63,25 +63,24 @@ class CountPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: scheme.primaryContainer.withValues(alpha: 0.55),
+        color: AppTheme.skyTint,
         borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppTheme.royalBlue.withValues(alpha: 0.14)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 13, color: scheme.onPrimaryContainer),
+            Icon(icon, size: 13, color: AppTheme.royalBlue),
             const SizedBox(width: 4),
           ],
           Text(
             label,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: scheme.onPrimaryContainer,
+              color: AppTheme.royalBlueDeep,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -111,13 +110,16 @@ class ErrorRetry extends StatelessWidget {
               width: 72,
               height: 72,
               decoration: BoxDecoration(
-                color: theme.colorScheme.errorContainer,
+                color: AppTheme.dangerSoft,
                 shape: BoxShape.circle,
+                border: Border.all(
+                  color: AppTheme.danger.withValues(alpha: 0.2),
+                ),
               ),
-              child: Icon(
+              child: const Icon(
                 Icons.cloud_off_outlined,
                 size: 30,
-                color: theme.colorScheme.error,
+                color: AppTheme.danger,
               ),
             ),
             const SizedBox(height: 14),
@@ -125,13 +127,17 @@ class ErrorRetry extends StatelessWidget {
               message,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: AppTheme.muted,
               ),
             ),
             const SizedBox(height: 18),
             FilledButton(
               onPressed: onRetry,
-              style: FilledButton.styleFrom(minimumSize: const Size(140, 44)),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTheme.royalBlue,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(140, 44),
+              ),
               child: const Text('Coba lagi'),
             ),
           ],
@@ -148,23 +154,22 @@ class StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     late final Color background;
     late final Color foreground;
 
     switch (status) {
       case 'LUNAS':
-        background = scheme.primaryContainer;
-        foreground = scheme.onPrimaryContainer;
+        background = AppTheme.successSoft;
+        foreground = AppTheme.success;
       case 'PENDING':
-        background = scheme.tertiaryContainer;
-        foreground = scheme.onTertiaryContainer;
+        background = AppTheme.warningSoft;
+        foreground = AppTheme.warning;
       case 'VOID':
-        background = scheme.errorContainer;
-        foreground = scheme.onErrorContainer;
+        background = AppTheme.dangerSoft;
+        foreground = AppTheme.danger;
       default:
-        background = scheme.surfaceContainerHighest;
-        foreground = scheme.onSurfaceVariant;
+        background = AppTheme.skyTint;
+        foreground = AppTheme.muted;
     }
 
     return Container(
@@ -172,6 +177,7 @@ class StatusChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: foreground.withValues(alpha: 0.22)),
       ),
       child: Text(
         status,
@@ -205,15 +211,13 @@ class InfoRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
+            Icon(icon, size: 18, color: AppTheme.muted),
             const SizedBox(width: 8),
           ],
           Expanded(
             child: Text(
               label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: theme.textTheme.bodySmall?.copyWith(color: AppTheme.muted),
             ),
           ),
           const SizedBox(width: 12),
@@ -222,6 +226,7 @@ class InfoRow extends StatelessWidget {
               value,
               textAlign: TextAlign.end,
               style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppTheme.ink,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -247,6 +252,11 @@ class SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
+      color: AppTheme.canvas,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: AppTheme.line),
+      ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         child: Column(
@@ -254,10 +264,24 @@ class SectionCard extends StatelessWidget {
           children: [
             Row(
               children: [
+                Container(
+                  width: 3.5,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [AppTheme.royalBlue, AppTheme.gold],
+                    ),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     title,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: AppTheme.ink,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -282,20 +306,17 @@ class PembayaranStatusLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     late final Color color;
     switch (pembayaran.status) {
       case 'PAID':
-        color = scheme.primary;
+        color = AppTheme.success;
       case 'PENDING':
-        color = pembayaran.kedaluwarsaLokal
-            ? scheme.onSurfaceVariant
-            : scheme.tertiary;
+        color = pembayaran.kedaluwarsaLokal ? AppTheme.muted : AppTheme.warning;
       case 'MISMATCH':
       case 'FAILED':
-        color = scheme.error;
+        color = AppTheme.danger;
       default:
-        color = scheme.onSurfaceVariant;
+        color = AppTheme.muted;
     }
 
     return Row(

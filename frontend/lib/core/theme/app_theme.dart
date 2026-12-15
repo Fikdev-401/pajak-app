@@ -1,41 +1,66 @@
 import 'package:flutter/material.dart';
 
-/// Palet putih–oranye untuk aplikasi Pajak Potong Hewan LJI Toraja.
+/// Palet Smart Katongkonan: Royal Blue + Toraja Gold + Ice Canvas.
 class AppTheme {
-  static const orange = Color(0xFFF26A0A);
-  static const orangeDeep = Color(0xFFC24900);
-  static const orangeSoft = Color(0xFFFFF3E9);
-  static const ink = Color(0xFF1F1B17);
-  static const muted = Color(0xFF7A716A);
-  static const line = Color(0xFFEFE7DE);
+  static const royalBlue = Color(0xFF0A3D91);
+  static const royalBlueMid = Color(0xFF1557C0);
+  static const royalBlueDeep = Color(0xFF062863);
+  static const skyTint = Color(0xFFEAF2FF);
+  static const iceCanvas = Color(0xFFF4F8FD);
+  static const gold = Color(0xFFF2C230);
+  static const goldDeep = Color(0xFFC99308);
+  static const maroonToraja = Color(0xFFA61C1C);
+  static const ink = Color(0xFF0F1D3A);
+  static const muted = Color(0xFF5B6B88);
+  static const line = Color(0xFFD7E3F4);
   static const canvas = Color(0xFFFFFFFF);
+  static const success = Color(0xFF12805C);
+  static const successSoft = Color(0xFFE6F7F1);
+  static const warning = Color(0xFFB46900);
+  static const warningSoft = Color(0xFFFFF4DC);
+  static const danger = Color(0xFFC62828);
+  static const dangerSoft = Color(0xFFFDECEC);
+
+  static const headerGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [royalBlueDeep, royalBlue, royalBlueMid],
+  );
+
+  static const primaryButtonGradient = LinearGradient(
+    begin: Alignment.centerLeft,
+    end: Alignment.centerRight,
+    colors: [royalBlue, royalBlueMid],
+  );
 
   static ThemeData get light {
-    final scheme = ColorScheme.fromSeed(seedColor: orange).copyWith(
-      primary: orange,
+    final scheme = ColorScheme.fromSeed(seedColor: royalBlue).copyWith(
+      primary: royalBlue,
       onPrimary: Colors.white,
-      primaryContainer: const Color(0xFFFFE4CE),
-      onPrimaryContainer: const Color(0xFF7C2D12),
-      secondary: const Color(0xFFB45309),
-      onSecondary: Colors.white,
-      secondaryContainer: const Color(0xFFFFF0E2),
-      onSecondaryContainer: const Color(0xFF7C2D12),
-      tertiary: const Color(0xFFD97706),
+      primaryContainer: skyTint,
+      onPrimaryContainer: royalBlueDeep,
+      secondary: gold,
+      onSecondary: ink,
+      secondaryContainer: warningSoft,
+      onSecondaryContainer: const Color(0xFF5E4200),
+      tertiary: royalBlueMid,
       onTertiary: Colors.white,
+      tertiaryContainer: const Color(0xFFDCE9FF),
+      onTertiaryContainer: royalBlueDeep,
       surface: canvas,
       onSurface: ink,
       surfaceContainerLowest: canvas,
-      surfaceContainerLow: const Color(0xFFFFFCFA),
-      surfaceContainer: const Color(0xFFFFF8F3),
-      surfaceContainerHigh: const Color(0xFFFFF1E7),
-      surfaceContainerHighest: const Color(0xFFFFEDE0),
+      surfaceContainerLow: const Color(0xFFF9FBFF),
+      surfaceContainer: iceCanvas,
+      surfaceContainerHigh: skyTint,
+      surfaceContainerHighest: const Color(0xFFDCE8FA),
       onSurfaceVariant: muted,
-      outline: const Color(0xFFD9CFC4),
+      outline: const Color(0xFFB8C9E3),
       outlineVariant: line,
-      error: const Color(0xFFDC2626),
+      error: danger,
       onError: Colors.white,
-      errorContainer: const Color(0xFFFEE4E2),
-      onErrorContainer: const Color(0xFF991B1B),
+      errorContainer: dangerSoft,
+      onErrorContainer: const Color(0xFF7F1D1D),
     );
 
     final base = ThemeData(useMaterial3: true, colorScheme: scheme);
@@ -78,7 +103,7 @@ class AppTheme {
 
     return base.copyWith(
       textTheme: textTheme,
-      scaffoldBackgroundColor: canvas,
+      scaffoldBackgroundColor: iceCanvas,
       canvasColor: canvas,
       splashFactory: InkRipple.splashFactory,
       appBarTheme: AppBarTheme(
@@ -105,7 +130,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFFFBF8F5),
+        fillColor: const Color(0xFFF8FBFF),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 16,
@@ -113,23 +138,23 @@ class AppTheme {
         hintStyle: const TextStyle(color: muted, fontSize: 14),
         labelStyle: const TextStyle(color: muted, fontSize: 14),
         floatingLabelStyle: const TextStyle(
-          color: orange,
+          color: royalBlue,
           fontWeight: FontWeight.w600,
         ),
         prefixIconColor: muted,
         suffixIconColor: muted,
         border: _inputBorder(line),
         enabledBorder: _inputBorder(line),
-        focusedBorder: _inputBorder(orange, width: 1.8),
-        errorBorder: _inputBorder(scheme.error),
-        focusedErrorBorder: _inputBorder(scheme.error, width: 1.8),
+        focusedBorder: _inputBorder(royalBlue, width: 1.8),
+        errorBorder: _inputBorder(danger),
+        focusedErrorBorder: _inputBorder(danger, width: 1.8),
         disabledBorder: _inputBorder(line),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: orange,
+          backgroundColor: royalBlue,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: const Color(0xFFF6D9C4),
+          disabledBackgroundColor: const Color(0xFFB7CBEB),
           disabledForegroundColor: Colors.white,
           minimumSize: const Size(0, 50),
           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -145,10 +170,10 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: ink,
+          foregroundColor: royalBlue,
           minimumSize: const Size(0, 50),
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          side: const BorderSide(color: line, width: 1.2),
+          side: const BorderSide(color: royalBlue, width: 1.2),
           textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
@@ -157,7 +182,7 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: orangeDeep,
+          foregroundColor: royalBlue,
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
@@ -165,7 +190,7 @@ class AppTheme {
         ),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: orange,
+        backgroundColor: royalBlue,
         foregroundColor: Colors.white,
         elevation: 3,
         highlightElevation: 5,
@@ -182,7 +207,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         height: 70,
-        indicatorColor: const Color(0xFFFFE4CE),
+        indicatorColor: skyTint,
         indicatorShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
         ),
@@ -192,18 +217,19 @@ class AppTheme {
           return TextStyle(
             fontSize: 11.5,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? orangeDeep : muted,
+            color: selected ? royalBlue : muted,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
-          return IconThemeData(size: 23, color: selected ? orange : muted);
+          return IconThemeData(size: 23, color: selected ? royalBlue : muted);
         }),
       ),
       chipTheme: base.chipTheme.copyWith(
-        backgroundColor: orangeSoft,
-        selectedColor: const Color(0xFFFFE4CE),
-        disabledColor: const Color(0xFFF6F2EE),
+        backgroundColor: skyTint,
+        selectedColor: royalBlue,
+        disabledColor: const Color(0xFFEAF0F8),
+        checkmarkColor: Colors.white,
         side: BorderSide.none,
         shape: const StadiumBorder(),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -215,7 +241,7 @@ class AppTheme {
         secondaryLabelStyle: const TextStyle(
           fontSize: 12.5,
           fontWeight: FontWeight.w700,
-          color: orangeDeep,
+          color: Colors.white,
         ),
       ),
       dialogTheme: DialogThemeData(
@@ -230,14 +256,14 @@ class AppTheme {
         backgroundColor: canvas,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
-        dragHandleColor: Color(0xFFD9CFC4),
+        dragHandleColor: line,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: ink,
+        backgroundColor: royalBlueDeep,
         contentTextStyle: const TextStyle(
           color: Colors.white,
           fontSize: 13.5,
@@ -252,23 +278,19 @@ class AppTheme {
         space: 24,
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? Colors.white
-              : Colors.white,
-        ),
+        thumbColor: const WidgetStatePropertyAll(Colors.white),
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? orange
-              : const Color(0xFFE7DED5),
+              ? royalBlue
+              : const Color(0xFFD5E1F2),
         ),
         trackOutlineColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? orange : line,
+          (states) => states.contains(WidgetState.selected) ? royalBlue : line,
         ),
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(
-        color: orange,
-        linearTrackColor: orangeSoft,
+        color: royalBlue,
+        linearTrackColor: skyTint,
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: canvas,
@@ -287,7 +309,7 @@ class AppTheme {
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: ink,
+          color: royalBlueDeep,
           borderRadius: BorderRadius.circular(8),
         ),
         textStyle: const TextStyle(color: Colors.white, fontSize: 12),

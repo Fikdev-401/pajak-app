@@ -12,6 +12,7 @@ import 'package:pajak_toraja/data/repositories/user_repository.dart';
 import 'package:pajak_toraja/features/auth/bloc/auth_bloc.dart';
 import 'package:pajak_toraja/features/auth/bloc/auth_state.dart';
 import 'package:pajak_toraja/features/auth/services/google_auth_service.dart';
+import 'package:pajak_toraja/features/operasional/presentation/pesta_form_page.dart';
 import 'package:pajak_toraja/features/operasional/presentation/pesta_list_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -85,4 +86,49 @@ void main() {
     expect(find.text('Surat izin'), findsOneWidget);
     expect(find.text('001/LJI/XII/2026'), findsOneWidget);
   });
+
+  test('PestaModel membaca alamatPesta dan tanggalSelesai dari JSON', () {
+    final model = PestaModel.fromJson({
+      'id': 10,
+      'namaPesta': "Rambu Solo' Bamba",
+      'tanggalAcara': '2026-12-15T00:00:00.000Z',
+      'tanggalSelesai': '2026-12-17T00:00:00.000Z',
+      'namaPemilik': 'Andarias Duma',
+      'alamat': 'Makale Kota',
+      'alamatPesta': 'Tongkonan Bamba RT 02',
+      'noHp': '081234',
+      'kecamatan': 'Sanggalla',
+      'lembang': 'Buntu Masakke',
+      'noSuratIzin': '009/XII/2026',
+    });
+
+    expect(model.alamatPesta, 'Tongkonan Bamba RT 02');
+    expect(model.alamatPestaTampil, 'Tongkonan Bamba RT 02');
+    expect(model.tanggalSelesai, isNotNull);
+    expect(model.tanggalSelesai!.day, 17);
+  });
+
+  testWidgets(
+    'PestaFormPage menampilkan field alamat pesta, tanggal mulai & selesai',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = TokenStorage();
+      await storage.init();
+      final api = ApiClient(storage);
+      final db = AppDatabase.instance;
+
+      await tester.pumpWidget(
+        RepositoryProvider<OperasionalRepository>.value(
+          value: _FakeOperasionalRepository(api, db),
+          child: const MaterialApp(home: PestaFormPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Alamat pesta'), findsOneWidget);
+      expect(find.text('Tanggal mulai'), findsOneWidget);
+      expect(find.text('Tanggal selesai'), findsOneWidget);
+      expect(find.textContaining('Durasi acara: 1 hari'), findsOneWidget);
+    },
+  );
 }

@@ -26,12 +26,18 @@ const {
     ringkasAcara,
     bangunRekap,
     bangunRekapAcara,
+    bangunRekapKecamatan,
+    bangunRekapPenyetor,
 } = require('../lib/laporan');
 
 const router = express.Router();
 
 const JENIS_HEWAN = new Set(['KERBAU', 'BABI']);
 const METODE = new Set(['TUNAI', 'TRANSFER', 'QRIS', 'DANA', 'BRIVA']);
+const TRANSAKSI_INCLUDE = {
+    pesta: true,
+    petugas: { select: { id: true, name: true, email: true } },
+};
 
 // Akun yang boleh ditautkan sebagai pemilik pesta. USER adalah role baru;
 // CUSTOMER/PEMILIK_PESTA adalah alias lama yang dirapikan saat ditautkan.
@@ -45,6 +51,44 @@ function parseDate(value, fallback) {
     if (!value) return fallback;
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function optionalText(value) {
+    if (value === null || value === undefined) return null;
+    const trimmed = String(value).trim();
+    return trimmed || null;
+}
+
+function parseBiayaAdmin(raw) {
+    if (raw === undefined || raw === null) return 0;
+    if (typeof raw === 'string' && raw.trim() === '') return 0;
+    if (typeof raw === 'boolean' || typeof raw === 'object') return null;
+    const nilai = Number(raw);
+    if (!Number.isInteger(nilai) || nilai < 0) return null;
+    return nilai;
+}
+
+function parseRentangTanggal(value, offset, akhirHari) {
+    const text = String(value || '').trim();
+    if (!text) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+        return parseTanggalLokal(text, offset, akhirHari);
+    }
+    if (/^\d{4}-\d{2}-\d{2}T/.test(text)) {
+        return parseDate(text, null);
+    }
+    return null;
+}
+
+function resolveRentangLaporan(query) {
+    const offset = offsetMenit(query.tz);
+    const kini = bagianLokal(new Date(), offset);
+    const defaultDari = lokalKeUtc(kini.tahun, kini.bulan, 1, offset, false);
+    const defaultSampai = lokalKeUtc(kini.tahun, kini.bulan, kini.tanggal, offset, true);
+
+    const dari = query.dari ? parseRentangTanggal(query.dari, offset, false) : defaultDari;
+    const sampai = query.sampai ? parseRentangTanggal(query.sampai, offset, true) : defaultSampai;
+    return { offset, dari, sampai };
 }
 
 function generateKodeStruk() {
@@ -107,6 +151,7 @@ router.get('/pesta', protect, async (req, res) => {
                 { namaPesta: { contains: q } },
                 { namaPemilik: { contains: q } },
                 { noSuratIzin: { contains: q } },
+                { alamatPesta: { contains: q } },
             ];
         }
         const pesta = await prisma.pesta.findMany({
@@ -166,6 +211,26 @@ router.post('/pesta', protect, staffProtect, async (req, res) => {
         const tanggalAcara = parseDate(body.tanggalAcara, null);
         if (!tanggalAcara) return badRequest(res, 'Tanggal acara tidak valid.');
 
+        const rawTanggalSelesai = body.tanggalSelesai ?? body.tanggalEnd;
+        let tanggalSelesai = null;
+        if (
+            rawTanggalSelesai !== undefined &&
+            rawTanggalSelesai !== null &&
+            String(rawTanggalSelesai).trim() !== ''
+        ) {
+            tanggalSelesai =
+                typeof rawTanggalSelesai === 'boolean'
+                    ? null
+                    : parseDate(rawTanggalSelesai, null);
+            if (!tanggalSelesai) {
+                return badRequest(res, 'Tanggal selesai acara tidak valid.');
+            }
+            // Izinkan tanggal selesai di hari yang sama ketika tanggalAcara masih memuat jam.
+            if (tanggalSelesai.getTime() + 86400000 - 1 < tanggalAcara.getTime()) {
+                return badRequest(res, 'Tanggal selesai tidak boleh sebelum tanggal mulai acara.');
+            }
+        }
+
         // Kategori wajib di aplikasi baru, tetapi tetap opsional di API agar
         // antrean offline dari versi lama tidak gagal sinkron.
         let kategori = null;
@@ -197,9 +262,11 @@ router.post('/pesta', protect, staffProtect, async (req, res) => {
                 clientRef,
                 namaPesta: String(body.namaPesta).trim(),
                 tanggalAcara,
+                tanggalSelesai,
                 namaPemilik: String(body.namaPemilik).trim(),
                 nik: body.nik ? String(body.nik).trim() : null,
                 alamat: String(body.alamat).trim(),
+                alamatPesta: optionalText(body.alamatPesta),
                 noHp: String(body.noHp).trim(),
                 kecamatan: String(body.kecamatan).trim(),
                 lembang: String(body.lembang).trim(),
@@ -225,6 +292,13 @@ router.post('/pesta', protect, staffProtect, async (req, res) => {
                 }
             }
             return res.status(409).json({ status: false, message: 'Nomor surat izin sudah dipakai.' });
+        }
+        if (error.code === 'P2022') {
+            return res.status(500).json({
+                status: false,
+                message: 'Struktur database belum diperbarui. Jalankan npx prisma migrate deploy && npx prisma generate di backend.',
+                error: error.message,
+            });
         }
         return res.status(500).json({ status: false, message: 'Gagal menyimpan pesta.', error: error.message });
     }
@@ -359,10 +433,8 @@ router.get('/transaksi', protect, async (req, res) => {
             where,
             orderBy: { createdAt: 'desc' },
             take: 100,
+            include: TRANSAKSI_INCLUDE,
         });
-        const pestaIds = [...new Set(transaksi.map((item) => item.pestaId))];
-        const pesta = await prisma.pesta.findMany({ where: { id: { in: pestaIds } } });
-        const petaPesta = new Map(pesta.map((item) => [item.id, item]));
 
         // Status pembayaran QRISGate terakhir (sesi terbaru) untuk badge di daftar/dashboard.
         const pembayaran = transaksi.length
@@ -393,7 +465,6 @@ router.get('/transaksi', protect, async (req, res) => {
 
         const data = transaksi.map((item) => ({
             ...item,
-            pesta: petaPesta.get(item.pestaId) || null,
             pembayaran: petaPembayaran.get(item.id) || null,
         }));
         return res.json({ status: true, data });
@@ -406,7 +477,7 @@ router.get('/transaksi/:kode', protect, async (req, res) => {
     try {
         const transaksi = await prisma.transaksi.findUnique({
             where: { kodeStruk: req.params.kode },
-            include: { pesta: true },
+            include: TRANSAKSI_INCLUDE,
         });
         if (!transaksi) return res.status(404).json({ status: false, message: 'Transaksi tidak ditemukan.' });
         const scope = await scopeFor(req.user);
@@ -428,7 +499,7 @@ router.post('/transaksi', protect, staffProtect, async (req, res) => {
         if (clientRef) {
             const existing = await prisma.transaksi.findUnique({
                 where: { clientRef },
-                include: { pesta: true },
+                include: TRANSAKSI_INCLUDE,
             });
             if (existing) {
                 return res.json({ status: true, message: 'Transaksi sudah tersinkron.', data: existing });
@@ -449,6 +520,11 @@ router.post('/transaksi', protect, staffProtect, async (req, res) => {
         if (!JENIS_HEWAN.has(jenisHewan)) return badRequest(res, 'Jenis hewan harus KERBAU atau BABI.');
         if (!METODE.has(metode)) return badRequest(res, 'Metode pembayaran tidak valid.');
 
+        const biayaAdmin = parseBiayaAdmin(body.biayaAdmin);
+        if (biayaAdmin === null) {
+            return badRequest(res, 'Biaya admin harus bilangan bulat minimal 0.');
+        }
+
         const pesta = await prisma.pesta.findUnique({ where: { id: pestaId } });
         if (!pesta) return res.status(404).json({ status: false, message: 'Pesta tidak ditemukan.' });
 
@@ -461,6 +537,7 @@ router.post('/transaksi', protect, staffProtect, async (req, res) => {
         }
 
         const lunas = metode === 'TUNAI';
+        const totalBayar = tarif.nominal + biayaAdmin;
 
         const transaksi = await prisma.transaksi.create({
             data: {
@@ -473,8 +550,16 @@ router.post('/transaksi', protect, staffProtect, async (req, res) => {
                 metode,
                 status: lunas ? 'LUNAS' : 'PENDING',
                 paidAt: lunas ? new Date() : null,
+                wajibPajakNama: optionalText(body.wajibPajakNama),
+                wajibPajakAlamat: optionalText(body.wajibPajakAlamat),
+                wajibPajakHp: optionalText(body.wajibPajakHp),
+                yangDituju: optionalText(body.yangDituju),
+                untukKeperluan: optionalText(body.untukKeperluan),
+                keterangan: optionalText(body.keterangan),
+                biayaAdmin,
+                totalBayar,
             },
-            include: { pesta: true },
+            include: TRANSAKSI_INCLUDE,
         });
         return res.status(201).json({ status: true, message: 'Transaksi dibuat.', data: transaksi });
     } catch (error) {
@@ -483,7 +568,7 @@ router.post('/transaksi', protect, staffProtect, async (req, res) => {
             if (clientRef) {
                 const existing = await prisma.transaksi.findUnique({
                     where: { clientRef },
-                    include: { pesta: true },
+                    include: TRANSAKSI_INCLUDE,
                 });
                 if (existing) {
                     return res.json({ status: true, message: 'Transaksi sudah tersinkron.', data: existing });
@@ -858,6 +943,111 @@ router.get('/laporan/rekap/acara', protect, reportProtect, async (req, res) => {
         });
     } catch (error) {
         return res.status(500).json({ status: false, message: 'Gagal memuat rincian acara.', error: error.message });
+    }
+});
+
+/** Rekap penerimaan per kecamatan dan per pesta (LUNAS). */
+router.get('/laporan/rekap/kecamatan', protect, reportProtect, async (req, res) => {
+    try {
+        const { offset, dari, sampai } = resolveRentangLaporan(req.query);
+        if (!dari || !sampai) return badRequest(res, 'Rentang tanggal tidak valid.');
+        if (dari > sampai) return badRequest(res, 'Tanggal awal harus sebelum tanggal akhir.');
+
+        const scope = await scopeFor(req.user);
+        const [pestaList, transaksiList] = await Promise.all([
+            prisma.pesta.findMany({
+                where: pestaWhereFromScope(scope),
+                select: {
+                    id: true,
+                    namaPesta: true,
+                    tanggalAcara: true,
+                    kategori: true,
+                    kecamatan: true,
+                    catatan: true,
+                    namaPemilik: true,
+                },
+                orderBy: [{ tanggalAcara: 'asc' }, { id: 'asc' }],
+            }),
+            prisma.transaksi.findMany({
+                where: {
+                    status: 'LUNAS',
+                    AND: [transaksiWhereFromScope(scope), filterTanggalBayar(dari, sampai)],
+                },
+                select: {
+                    id: true,
+                    pestaId: true,
+                    jenisHewan: true,
+                    nominal: true,
+                    status: true,
+                    paidAt: true,
+                    createdAt: true,
+                    pesta: {
+                        select: {
+                            id: true,
+                            namaPesta: true,
+                            tanggalAcara: true,
+                            kategori: true,
+                            kecamatan: true,
+                            catatan: true,
+                            namaPemilik: true,
+                        },
+                    },
+                },
+            }),
+        ]);
+
+        const data = bangunRekapKecamatan({
+            pestaList,
+            transaksiList,
+            kecamatan: req.query.kecamatan,
+            dari,
+            sampai,
+            tzOffsetMinutes: offset,
+        });
+
+        return res.json({ status: true, data });
+    } catch (error) {
+        return res.status(500).json({ status: false, message: 'Gagal memuat rekap kecamatan.', error: error.message });
+    }
+});
+
+/** Rekap daftar penyetor (transaksi LUNAS) lengkap dengan tarif dan biaya admin. */
+router.get('/laporan/rekap/penyetor', protect, reportProtect, async (req, res) => {
+    try {
+        const { offset, dari, sampai } = resolveRentangLaporan(req.query);
+        if (!dari || !sampai) return badRequest(res, 'Rentang tanggal tidak valid.');
+        if (dari > sampai) return badRequest(res, 'Tanggal awal harus sebelum tanggal akhir.');
+
+        const scope = await scopeFor(req.user);
+        const [tarifList, transaksiList] = await Promise.all([
+            prisma.tarifPajak.findMany(),
+            prisma.transaksi.findMany({
+                where: {
+                    status: 'LUNAS',
+                    AND: [transaksiWhereFromScope(scope), filterTanggalBayar(dari, sampai)],
+                },
+                include: { pesta: true },
+                orderBy: [{ paidAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+            }),
+        ]);
+
+        const tarifMap = {};
+        for (const item of tarifList) {
+            tarifMap[String(item.jenisHewan || '').toUpperCase()] = item.nominal;
+        }
+
+        const data = bangunRekapPenyetor({
+            transaksiList,
+            tarifMap,
+            kecamatan: req.query.kecamatan,
+            dari,
+            sampai,
+            tzOffsetMinutes: offset,
+        });
+
+        return res.json({ status: true, data });
+    } catch (error) {
+        return res.status(500).json({ status: false, message: 'Gagal memuat rekap penyetor.', error: error.message });
     }
 });
 

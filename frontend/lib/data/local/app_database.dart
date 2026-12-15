@@ -22,7 +22,7 @@ class AppDatabase {
   static final AppDatabase instance = AppDatabase._();
 
   static const String _fileName = 'pajak_toraja_offline.db';
-  static const int _version = 4;
+  static const int _version = 6;
   static const Uuid _uuid = Uuid();
 
   Database? _db;
@@ -72,6 +72,9 @@ class AppDatabase {
   /// v2: outbox diberi `user_id` agar antrean tidak tercampur antar akun.
   /// v3: cache pesta menyimpan akun pemilik untuk aksi tautkan/lepas.
   /// v4: cache pesta menyimpan kategori Rambu Solo/Tuka.
+  /// v5: cache transaksi menyimpan data wajib pajak, keperluan, biaya admin,
+  /// dan nama petugas.
+  /// v6: cache pesta menyimpan tanggal selesai dan alamat pesta.
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       try {
@@ -103,6 +106,41 @@ class AppDatabase {
       } on DatabaseException catch (error) {
         if (!error.toString().toLowerCase().contains('duplicate column')) {
           rethrow;
+        }
+      }
+    }
+    if (oldVersion < 5) {
+      for (final sql in [
+        'ALTER TABLE transaksi ADD COLUMN wajib_pajak_nama TEXT',
+        'ALTER TABLE transaksi ADD COLUMN wajib_pajak_alamat TEXT',
+        'ALTER TABLE transaksi ADD COLUMN wajib_pajak_hp TEXT',
+        'ALTER TABLE transaksi ADD COLUMN yang_dituju TEXT',
+        'ALTER TABLE transaksi ADD COLUMN untuk_keperluan TEXT',
+        'ALTER TABLE transaksi ADD COLUMN keterangan TEXT',
+        'ALTER TABLE transaksi ADD COLUMN biaya_admin INTEGER NOT NULL DEFAULT 0',
+        'ALTER TABLE transaksi ADD COLUMN total_bayar INTEGER',
+        'ALTER TABLE transaksi ADD COLUMN petugas_nama TEXT',
+      ]) {
+        try {
+          await db.execute(sql);
+        } on DatabaseException catch (error) {
+          if (!error.toString().toLowerCase().contains('duplicate column')) {
+            rethrow;
+          }
+        }
+      }
+    }
+    if (oldVersion < 6) {
+      for (final sql in [
+        'ALTER TABLE pesta ADD COLUMN tanggal_selesai TEXT',
+        'ALTER TABLE pesta ADD COLUMN alamat_pesta TEXT',
+      ]) {
+        try {
+          await db.execute(sql);
+        } on DatabaseException catch (error) {
+          if (!error.toString().toLowerCase().contains('duplicate column')) {
+            rethrow;
+          }
         }
       }
     }
@@ -149,9 +187,11 @@ class AppDatabase {
         client_ref TEXT NOT NULL UNIQUE,
         nama_pesta TEXT NOT NULL,
         tanggal_acara TEXT NOT NULL,
+        tanggal_selesai TEXT,
         nama_pemilik TEXT NOT NULL,
         nik TEXT NOT NULL,
         alamat TEXT NOT NULL,
+        alamat_pesta TEXT,
         no_hp TEXT NOT NULL,
         kecamatan TEXT NOT NULL,
         lembang TEXT NOT NULL,
@@ -181,6 +221,15 @@ class AppDatabase {
         status TEXT NOT NULL DEFAULT 'PENDING',
         paid_at TEXT,
         void_reason TEXT,
+        wajib_pajak_nama TEXT,
+        wajib_pajak_alamat TEXT,
+        wajib_pajak_hp TEXT,
+        yang_dituju TEXT,
+        untuk_keperluan TEXT,
+        keterangan TEXT,
+        biaya_admin INTEGER NOT NULL DEFAULT 0,
+        total_bayar INTEGER,
+        petugas_nama TEXT,
         created_at TEXT NOT NULL,
         dirty INTEGER NOT NULL DEFAULT 0
       )
@@ -503,9 +552,11 @@ class AppDatabase {
           'server-pesta-$serverId',
       'nama_pesta': json['namaPesta']?.toString() ?? '',
       'tanggal_acara': json['tanggalAcara']?.toString() ?? nowIso(),
+      'tanggal_selesai': nullableString(json['tanggalSelesai']),
       'nama_pemilik': json['namaPemilik']?.toString() ?? '',
       'nik': json['nik']?.toString() ?? '',
       'alamat': json['alamat']?.toString() ?? '',
+      'alamat_pesta': nullableString(json['alamatPesta']),
       'no_hp': json['noHp']?.toString() ?? '',
       'kecamatan': json['kecamatan']?.toString() ?? '',
       'lembang': json['lembang']?.toString() ?? '',
@@ -646,6 +697,16 @@ class AppDatabase {
       kodeStruk: kodeStruk,
     );
 
+    final petugas = json['petugas'];
+    final petugasMap = petugas is Map
+        ? Map<String, dynamic>.from(petugas)
+        : null;
+    final petugasNama =
+        nullableString(json['petugasNama']) ??
+        nullableString(petugasMap?['name']) ??
+        nullableString(petugasMap?['email']) ??
+        nullableString(existing?['petugas_nama']);
+
     final values = <String, Object?>{
       'server_id': serverId,
       'client_ref':
@@ -663,6 +724,15 @@ class AppDatabase {
       'status': json['status']?.toString() ?? 'PENDING',
       'paid_at': json['paidAt']?.toString(),
       'void_reason': nullableString(json['voidReason']),
+      'wajib_pajak_nama': nullableString(json['wajibPajakNama']),
+      'wajib_pajak_alamat': nullableString(json['wajibPajakAlamat']),
+      'wajib_pajak_hp': nullableString(json['wajibPajakHp']),
+      'yang_dituju': nullableString(json['yangDituju']),
+      'untuk_keperluan': nullableString(json['untukKeperluan']),
+      'keterangan': nullableString(json['keterangan']),
+      'biaya_admin': asInt(json['biayaAdmin']) ?? 0,
+      'total_bayar': asInt(json['totalBayar']),
+      'petugas_nama': petugasNama,
       'created_at':
           json['createdAt']?.toString() ??
           existing?['created_at']?.toString() ??

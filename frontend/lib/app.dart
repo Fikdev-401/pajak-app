@@ -1,20 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'core/sync/sync_service.dart';
+import 'core/config/app_branding.dart';
 import 'core/theme/app_theme.dart';
 import 'data/models/user_model.dart';
-import 'features/admin/presentation/admin_users_page.dart';
 import 'features/auth/bloc/auth_bloc.dart';
 import 'features/auth/bloc/auth_state.dart';
-import 'features/auth/presentation/login_page.dart';
+import 'features/auth/presentation/landing_page.dart';
 import 'features/operasional/presentation/dashboard_page.dart';
-import 'features/operasional/presentation/pesta_list_page.dart';
-import 'features/operasional/presentation/petua_list_page.dart';
 import 'features/operasional/presentation/transaksi_list_page.dart';
 import 'features/profile/bloc/profile_bloc.dart';
 import 'features/profile/bloc/profile_state.dart';
-import 'features/profile/presentation/profile_page.dart';
+import 'features/settings/presentation/settings_page.dart';
+import 'shared/widgets/katongkonan_chrome.dart';
+import 'shared/widgets/katongkonan_vectors.dart';
 
 class PajakTorajaApp extends StatelessWidget {
   const PajakTorajaApp({super.key});
@@ -22,7 +21,7 @@ class PajakTorajaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Pajak Toraja',
+      title: AppBranding.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       home: const AuthGate(),
@@ -38,10 +37,11 @@ class AuthGate extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocListener<AuthBloc, AuthState>(
       listenWhen: (previous, current) =>
-          previous.status != AuthStatus.unauthenticated &&
-          current.status == AuthStatus.unauthenticated,
+          previous.status != current.status &&
+          (current.status == AuthStatus.unauthenticated ||
+              current.status == AuthStatus.authenticated),
       listener: (context, state) {
-        // Tutup halaman yang terbuka saat sesi berakhir.
+        // Tutup halaman sekunder saat status autentikasi berubah.
         Navigator.of(context).popUntil((route) => route.isFirst);
       },
       child: BlocBuilder<AuthBloc, AuthState>(
@@ -55,7 +55,7 @@ class AuthGate extends StatelessWidget {
               if (user == null) return const _SplashScreen();
               return HomePage(user: user);
             case AuthStatus.unauthenticated:
-              return const LoginPage();
+              return const LandingPage();
           }
         },
       ),
@@ -110,159 +110,44 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final user =
-        context.select<AuthBloc, UserModel?>((bloc) => bloc.state.user) ??
-        widget.user;
-    final isAdmin = user.isAdmin;
-
-    final pages = <Widget>[const DashboardPage()];
-    final destinations = <NavigationDestination>[
-      const NavigationDestination(
-        icon: Icon(Icons.space_dashboard_outlined),
-        selectedIcon: Icon(Icons.space_dashboard),
-        label: 'Beranda',
-      ),
-    ];
-
-    if (user.isStaff) {
-      pages.add(const TransaksiListPage());
-      destinations.add(
-        const NavigationDestination(
-          icon: Icon(Icons.receipt_long_outlined),
-          selectedIcon: Icon(Icons.receipt_long),
-          label: 'Transaksi',
-        ),
-      );
-    }
-
-    pages.add(const PestaListPage());
-    destinations.add(
-      const NavigationDestination(
-        icon: Icon(Icons.celebration_outlined),
-        selectedIcon: Icon(Icons.celebration),
-        label: 'Pesta',
-      ),
-    );
-
-    pages.add(const PetuaListPage());
-    destinations.add(
-      const NavigationDestination(
-        icon: Icon(Icons.favorite_border),
-        selectedIcon: Icon(Icons.favorite),
-        label: 'Petua\'',
-      ),
-    );
-
-    pages.add(const ProfilePage());
-    destinations.add(
-      const NavigationDestination(
-        icon: Icon(Icons.person_outline),
-        selectedIcon: Icon(Icons.person),
-        label: 'Profil',
-      ),
-    );
-
-    if (isAdmin) {
-      pages.add(const AdminUsersPage());
-      destinations.add(
-        const NavigationDestination(
-          icon: Icon(Icons.manage_accounts_outlined),
-          selectedIcon: Icon(Icons.manage_accounts),
-          label: 'Pengguna',
-        ),
-      );
-    }
-
-    final index = _index.clamp(0, pages.length - 1);
-
-    final scheme = Theme.of(context).colorScheme;
+    final currentTab = _index.clamp(0, 2);
 
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 16,
-        title: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFFF97B22), Color(0xFFEA580C)],
-                ),
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x33EA580C),
-                    blurRadius: 10,
-                    offset: Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.receipt_long_rounded,
-                color: Colors.white,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Pajak Toraja',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                Text(
-                  destinations[index].label,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        actions: [
-          const _SyncIndicator(),
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: IconButton(
-              onPressed: _confirmLogout,
-              tooltip: 'Keluar',
-              style: IconButton.styleFrom(
-                backgroundColor: const Color(0xFFFFF3E9),
-                foregroundColor: const Color(0xFFC24900),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              icon: const Icon(Icons.logout_rounded, size: 19),
-            ),
-          ),
+      backgroundColor: AppTheme.iceCanvas,
+      body: IndexedStack(
+        index: currentTab,
+        children: const [
+          DashboardPage(),
+          TransaksiListPage(showBack: false),
+          SettingsPage(showBack: false),
         ],
       ),
-      body: IndexedStack(index: index, children: pages),
-      bottomNavigationBar: destinations.length > 1
-          ? DecoratedBox(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: scheme.outlineVariant)),
-              ),
-              child: NavigationBar(
-                selectedIndex: index,
-                onDestinationSelected: (value) =>
-                    setState(() => _index = value),
-                destinations: destinations,
-              ),
-            )
-          : null,
+      bottomNavigationBar: KatongkonanBottomNav(
+        currentIndex: currentTab,
+        items: const [
+          KatongkonanNavItem(
+            label: 'Beranda',
+            icon: Icons.home_outlined,
+            activeIcon: Icons.home_rounded,
+          ),
+          KatongkonanNavItem(label: 'Riwayat', icon: Icons.history_rounded),
+          KatongkonanNavItem(
+            label: 'Pengaturan',
+            icon: Icons.settings_outlined,
+            activeIcon: Icons.settings_rounded,
+          ),
+          KatongkonanNavItem(label: 'Keluar', icon: Icons.logout_rounded),
+        ],
+        onTap: (value) {
+          if (value == 3) {
+            _confirmLogout();
+            return;
+          }
+          if (value != _index) {
+            setState(() => _index = value);
+          }
+        },
+      ),
     );
   }
 }
@@ -272,106 +157,64 @@ class _SplashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+
     return Scaffold(
-      body: Center(
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: const BoxDecoration(gradient: AppTheme.headerGradient),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           children: [
+            Expanded(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SmartKatongkonanMark(size: 82),
+                      const SizedBox(height: 18),
+                      Text(
+                        AppBranding.appName,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Pemkab Tana Toraja',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: const Color(0xFFD6E6FF),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      SizedBox(
+                        width: 26,
+                        height: 26,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.6,
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                            AppTheme.gold,
+                          ),
+                          backgroundColor: Colors.white.withValues(alpha: 0.22),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
             Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFFF97B22), Color(0xFFEA580C)],
-                ),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Icon(
-                Icons.receipt_long_rounded,
-                color: Colors.white,
-                size: 30,
-              ),
+              color: const Color(0xFF1E1E1E),
+              padding: EdgeInsets.only(bottom: bottomInset),
+              child: const PassuraBorderStrip(height: 18),
             ),
-            const SizedBox(height: 16),
-            Text(
-              'Pajak Toraja',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 12),
-            const SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(strokeWidth: 2.4),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Indikator kecil di AppBar: offline, sedang sync, atau ada antrean.
-class _SyncIndicator extends StatelessWidget {
-  const _SyncIndicator();
-
-  @override
-  Widget build(BuildContext context) {
-    final sync = context.watch<SyncService>();
-    final pending = sync.pendingCount;
-    final show = sync.syncing || !sync.online || pending > 0;
-    if (!show) return const SizedBox.shrink();
-
-    final scheme = Theme.of(context).colorScheme;
-    final IconData icon;
-    final String message;
-    if (sync.syncing) {
-      icon = Icons.cloud_sync_outlined;
-      message = 'Menyinkronkan data...';
-    } else if (!sync.online) {
-      icon = Icons.cloud_off_outlined;
-      message = pending > 0
-          ? 'Offline — $pending perubahan menunggu koneksi'
-          : 'Offline — memakai data lokal';
-    } else {
-      icon = Icons.cloud_upload_outlined;
-      message = '$pending perubahan menunggu sinkronisasi';
-    }
-
-    return Tooltip(
-      message: message,
-      child: Container(
-        margin: const EdgeInsets.only(right: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (sync.syncing)
-              SizedBox(
-                width: 15,
-                height: 15,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: scheme.primary,
-                ),
-              )
-            else
-              Icon(icon, size: 16, color: scheme.primary),
-            if (pending > 0) ...[
-              const SizedBox(width: 6),
-              Text(
-                '$pending',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: scheme.primary,
-                ),
-              ),
-            ],
           ],
         ),
       ),

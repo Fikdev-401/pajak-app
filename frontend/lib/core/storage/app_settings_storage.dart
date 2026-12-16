@@ -43,9 +43,17 @@ class AppSettingsStorage extends ChangeNotifier {
     _tampilkanBiayaAdmin = _prefs?.getBool(_tampilkanBiayaAdminKey) ?? true;
 
     final storedDinas = _prefs?.getString(_namaDinasKey)?.trim();
-    _namaDinas = (storedDinas != null && storedDinas.isNotEmpty)
-        ? storedDinas
-        : AppBranding.defaultDinasName;
+    if (storedDinas == null ||
+        storedDinas.isEmpty ||
+        storedDinas.toLowerCase() == 'dinas pariwisata dan kebudayaan') {
+      _namaDinas = AppBranding.defaultDinasName;
+      if (storedDinas != null &&
+          storedDinas.toLowerCase() == 'dinas pariwisata dan kebudayaan') {
+        await _prefs?.setString(_namaDinasKey, AppBranding.defaultDinasName);
+      }
+    } else {
+      _namaDinas = storedDinas;
+    }
 
     final storedWa = _prefs?.getString(_nomorWaAduanKey)?.trim();
     _nomorWaAduan = (storedWa != null && storedWa.isNotEmpty)

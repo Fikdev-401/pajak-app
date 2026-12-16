@@ -8,6 +8,8 @@ String formatRupiah(num value) {
   return '${value < 0 ? '-' : ''}Rp $buffer';
 }
 
+String formatRupiahLengkap(num value) => '${formatRupiah(value)},-';
+
 const _bulan = [
   'Jan',
   'Feb',

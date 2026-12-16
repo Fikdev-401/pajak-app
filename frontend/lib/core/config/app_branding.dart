@@ -7,13 +7,14 @@ class AppBranding {
   static const daerahName = 'Kab. Tana Toraja';
   static const pemkabName = 'Pemerintah Kabupaten Tana Toraja';
   static const pemkabCaps = 'PEMERINTAH KABUPATEN TANA TORAJA';
-  static const defaultDinasName = 'Dinas Pariwisata dan Kebudayaan';
+  static const defaultDinasName =
+      'Dinas Pendapatan Daerah Kabupaten Tana Toraja';
   static const tagline = 'Pajak Potong Hewan, Untuk Pembangunan Daerah';
   static const footerMotto = 'Toraja Maju, Pariwisata Mendunia';
   static const defaultWaAduan = '08123456789';
   static const defaultBiayaAdmin = 9500;
   static const thankYouMessage =
-      'Terimakasih atas partisipasi anda dalam membayar pajak. Semoga dilancarkan rejekinya. GBU.';
+      'Terimakasih Atas Partisipasi Anda Membayar Pajak';
   static const infoAplikasiDesc =
       'Smart Katongkonan membantu pemungutan pajak potong hewan secara digital, transparan dan akuntabel.';
   static const assetHeroTongkonan = 'assets/images/tongkonan_hero.png';

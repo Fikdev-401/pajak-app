@@ -75,15 +75,15 @@ class _StrukPageState extends State<StrukPage> {
       ..writeln('Metode: ${transaksi.metode}')
       ..writeln('Pemungut Pajak: $pemungut')
       ..writeln('--------------------------------')
-      ..writeln('Nilai Pajak: ${formatRupiah(transaksi.nominal)}');
+      ..writeln('Nilai Pajak: ${formatRupiahLengkap(transaksi.nominal)}');
     if (transaksi.biayaAdmin > 0 || settings.tampilkanBiayaAdmin) {
       buffer.writeln(
-        'Biaya Admin & Layanan: ${formatRupiah(transaksi.biayaAdmin)}',
+        'Biaya Admin & Layanan: ${formatRupiahLengkap(transaksi.biayaAdmin)}',
       );
     }
     buffer
       ..writeln(
-        'TOTAL PEMBAYARAN: ${formatRupiah(transaksi.totalBayarEffective)}',
+        'TOTAL PEMBAYARAN: ${formatRupiahLengkap(transaksi.totalBayarEffective)}',
       )
       ..writeln('--------------------------------')
       ..writeln('Verifikasi: ${transaksi.kodeStruk}')
@@ -457,7 +457,7 @@ class _StrukPageState extends State<StrukPage> {
                             ? const BuffaloIcon(size: 16, color: Colors.white)
                             : const PigIcon(size: 16, color: Colors.white),
                         label: 'Nilai Pajak',
-                        amount: formatRupiah(transaksi.nominal),
+                        amount: formatRupiahLengkap(transaksi.nominal),
                       ),
                       if (showBiayaAdmin) ...[
                         const SizedBox(height: 8),
@@ -468,7 +468,7 @@ class _StrukPageState extends State<StrukPage> {
                             color: Colors.white,
                           ),
                           label: 'Biaya Administrasi dan Layanan System',
-                          amount: formatRupiah(transaksi.biayaAdmin),
+                          amount: formatRupiahLengkap(transaksi.biayaAdmin),
                         ),
                       ],
                       const SizedBox(height: 10),
@@ -507,7 +507,9 @@ class _StrukPageState extends State<StrukPage> {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              formatRupiah(transaksi.totalBayarEffective),
+                              formatRupiahLengkap(
+                                transaksi.totalBayarEffective,
+                              ),
                               style: theme.textTheme.titleMedium?.copyWith(
                                 color: AppTheme.gold,
                                 fontWeight: FontWeight.w800,
@@ -1002,14 +1004,27 @@ class _CardBottomWaveStrip extends StatelessWidget {
               width: double.infinity,
               color: AppTheme.royalBlueDeep,
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: Text(
-                AppBranding.footerMotto,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Colors.white.withValues(alpha: 0.92),
-                  fontStyle: FontStyle.italic,
-                  fontWeight: FontWeight.w600,
-                ),
+              child: Column(
+                children: [
+                  Text(
+                    AppBranding.thankYouMessage,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: AppTheme.gold,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    AppBranding.footerMotto,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: Colors.white.withValues(alpha: 0.92),
+                      fontStyle: FontStyle.italic,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
             const PassuraBorderStrip(height: 8, subtle: false),

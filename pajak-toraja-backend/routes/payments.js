@@ -192,7 +192,10 @@ router.post('/qrisgate/transaksi', protect, async (req, res) => {
             return res.status(400).json({ status: false, message: 'Transaksi tunai tidak memakai pembayaran gateway.' });
         }
 
-        const baseAmount = Number(transaksi.nominal);
+        const nominal = Number(transaksi.nominal) || 0;
+        const biayaAdmin = Math.max(0, Number(transaksi.biayaAdmin ?? 0));
+        const totalTagihan = Number(transaksi.totalBayar ?? 0);
+        const baseAmount = totalTagihan > 0 ? totalTagihan : nominal + biayaAdmin;
         if (!Number.isInteger(baseAmount) || baseAmount < 1) {
             return res.status(400).json({ status: false, message: 'Nominal transaksi tidak valid.' });
         }

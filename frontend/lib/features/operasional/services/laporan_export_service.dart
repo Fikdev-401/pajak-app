@@ -255,13 +255,13 @@ class LaporanExportService {
                 _dashedDivider(),
                 _buktiKvRow(
                   'Nilai Pajak',
-                  formatRupiah(trx.nominal),
+                  formatRupiahLengkap(trx.nominal),
                   boldValue: true,
                 ),
                 if (trx.biayaAdmin > 0)
                   _buktiKvRow(
                     'Biaya Administrasi dan Layanan System',
-                    formatRupiah(trx.biayaAdmin),
+                    formatRupiahLengkap(trx.biayaAdmin),
                   ),
                 pw.SizedBox(height: 6),
                 pw.Container(
@@ -285,7 +285,7 @@ class LaporanExportService {
                         ),
                       ),
                       pw.Text(
-                        formatRupiah(trx.totalBayarEffective),
+                        formatRupiahLengkap(trx.totalBayarEffective),
                         style: pw.TextStyle(
                           fontSize: 12,
                           fontWeight: pw.FontWeight.bold,
@@ -306,30 +306,19 @@ class LaporanExportService {
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
-                    pw.Container(
-                      padding: const pw.EdgeInsets.all(10),
-                      decoration: pw.BoxDecoration(
-                        color: _skyTint,
-                        borderRadius: pw.BorderRadius.circular(5),
-                        border: pw.Border.all(color: _borderColor, width: 0.6),
-                      ),
-                      child: pw.Text(
-                        AppBranding.thankYouMessage,
-                        style: const pw.TextStyle(
-                          fontSize: 8.5,
-                          color: _royalBlueDeep,
-                        ),
-                      ),
-                    ),
-                    pw.SizedBox(height: 14),
                     pw.Text(
-                      'Pemungut Pajak,',
+                      'Petugas Pemungut Pajak,',
                       style: const pw.TextStyle(
                         fontSize: 8.5,
                         color: _textMuted,
                       ),
                     ),
-                    pw.SizedBox(height: 28),
+                    pw.SizedBox(height: 4),
+                    if (pemungut != '-')
+                      _ttdPetugasGraphic()
+                    else
+                      pw.SizedBox(height: 28),
+                    pw.SizedBox(height: 2),
                     pw.Text(
                       pemungut == '-'
                           ? '(...........................)'
@@ -338,6 +327,9 @@ class LaporanExportService {
                         fontSize: 9.5,
                         fontWeight: pw.FontWeight.bold,
                         color: _textDark,
+                        decoration: pemungut == '-'
+                            ? pw.TextDecoration.none
+                            : pw.TextDecoration.underline,
                       ),
                     ),
                   ],
@@ -384,16 +376,17 @@ class LaporanExportService {
           pw.Center(
             child: pw.Container(
               padding: const pw.EdgeInsets.symmetric(
-                horizontal: 14,
+                horizontal: 16,
                 vertical: 6,
               ),
               decoration: pw.BoxDecoration(
                 color: _skyTint,
-                borderRadius: pw.BorderRadius.circular(20),
+                borderRadius: pw.BorderRadius.circular(10),
                 border: pw.Border.all(color: _royalBlue, width: 0.8),
               ),
               child: pw.Text(
                 'Layanan Pengaduan / WhatsApp: $waAduan',
+                textAlign: pw.TextAlign.center,
                 style: pw.TextStyle(
                   fontSize: 8.5,
                   fontWeight: pw.FontWeight.bold,
@@ -402,10 +395,23 @@ class LaporanExportService {
               ),
             ),
           ),
-          pw.SizedBox(height: 6),
+          pw.SizedBox(height: 10),
+          pw.Center(
+            child: pw.Text(
+              AppBranding.thankYouMessage,
+              textAlign: pw.TextAlign.center,
+              style: pw.TextStyle(
+                fontSize: 8.5,
+                fontWeight: pw.FontWeight.bold,
+                color: _royalBlueDeep,
+              ),
+            ),
+          ),
+          pw.SizedBox(height: 3),
           pw.Center(
             child: pw.Text(
               AppBranding.footerMotto,
+              textAlign: pw.TextAlign.center,
               style: pw.TextStyle(
                 fontSize: 7.5,
                 fontStyle: pw.FontStyle.italic,
@@ -504,31 +510,31 @@ class LaporanExportService {
               _summaryBox(
                 'Rambu Solo\'',
                 '${r.rambuSoloPesta} Pesta',
-                formatRupiah(r.rambuSoloNominal),
+                formatRupiahLengkap(r.rambuSoloNominal),
               ),
               pw.SizedBox(width: 6),
               _summaryBox(
                 'Rambu Tuka\'',
                 '${r.rambuTukaPesta} Pesta',
-                formatRupiah(r.rambuTukaNominal),
+                formatRupiahLengkap(r.rambuTukaNominal),
               ),
               pw.SizedBox(width: 6),
               _summaryBox(
                 'Kerbau',
                 '${r.kerbauCount} Ekor (${r.kerbauPesta} Pesta)',
-                formatRupiah(r.kerbauNominal),
+                formatRupiahLengkap(r.kerbauNominal),
               ),
               pw.SizedBox(width: 6),
               _summaryBox(
                 'Babi',
                 '${r.babiCount} Ekor (${r.babiPesta} Pesta)',
-                formatRupiah(r.babiNominal),
+                formatRupiahLengkap(r.babiNominal),
               ),
               pw.SizedBox(width: 6),
               _summaryBox(
                 'Total Penerimaan',
                 '${r.totalPesta} Pesta',
-                formatRupiah(r.totalPenerimaan),
+                formatRupiahLengkap(r.totalPenerimaan),
                 highlight: true,
               ),
             ],
@@ -564,7 +570,7 @@ class LaporanExportService {
                         ? '-'
                         : item.jenisTangkeanSura,
                     '${item.jumlahTransaksi}',
-                    formatRupiah(item.nilaiPajak),
+                    formatRupiahLengkap(item.nilaiPajak),
                     item.keterangan.isEmpty ? '-' : item.keterangan,
                   ];
                 }),
@@ -576,7 +582,7 @@ class LaporanExportService {
                   '',
                   '',
                   '$totalTrx',
-                  formatRupiah(r.totalPenerimaan),
+                  formatRupiahLengkap(r.totalPenerimaan),
                   '',
                 ],
               ],
@@ -698,32 +704,32 @@ class LaporanExportService {
             children: [
               _summaryBox(
                 'Kerbau',
-                '${r.kerbauCount} Ekor x ${formatRupiah(r.kerbauTarif)}',
-                formatRupiah(r.kerbauTotal),
+                '${r.kerbauCount} Ekor x ${formatRupiahLengkap(r.kerbauTarif)}',
+                formatRupiahLengkap(r.kerbauTotal),
               ),
               pw.SizedBox(width: 6),
               _summaryBox(
                 'Babi',
-                '${r.babiCount} Ekor x ${formatRupiah(r.babiTarif)}',
-                formatRupiah(r.babiTotal),
+                '${r.babiCount} Ekor x ${formatRupiahLengkap(r.babiTarif)}',
+                formatRupiahLengkap(r.babiTotal),
               ),
               pw.SizedBox(width: 6),
               _summaryBox(
                 'Penerimaan Pajak',
                 '${r.totalTransaksi} Transaksi',
-                formatRupiah(r.totalPenerimaan),
+                formatRupiahLengkap(r.totalPenerimaan),
               ),
               pw.SizedBox(width: 6),
               _summaryBox(
                 'Total Biaya Admin',
                 'Layanan System',
-                formatRupiah(r.totalBiayaAdmin),
+                formatRupiahLengkap(r.totalBiayaAdmin),
               ),
               pw.SizedBox(width: 6),
               _summaryBox(
                 'Total Bayar Semua',
                 'Pajak + Biaya Admin',
-                formatRupiah(r.totalBayarSemua),
+                formatRupiahLengkap(r.totalBayarSemua),
                 highlight: true,
               ),
             ],
@@ -764,10 +770,10 @@ class LaporanExportService {
                     item.jenisTangkeanSura.isEmpty
                         ? '-'
                         : item.jenisTangkeanSura,
-                    formatRupiah(item.tarifPajak),
-                    formatRupiah(item.nilaiPajak),
-                    formatRupiah(item.biayaAdmin),
-                    formatRupiah(item.totalBayar),
+                    formatRupiahLengkap(item.tarifPajak),
+                    formatRupiahLengkap(item.nilaiPajak),
+                    formatRupiahLengkap(item.biayaAdmin),
+                    formatRupiahLengkap(item.totalBayar),
                     item.keterangan.isEmpty ? '-' : item.keterangan,
                   ];
                 }),
@@ -779,9 +785,9 @@ class LaporanExportService {
                   '',
                   '',
                   '',
-                  formatRupiah(r.totalPenerimaan),
-                  formatRupiah(r.totalBiayaAdmin),
-                  formatRupiah(r.totalBayarSemua),
+                  formatRupiahLengkap(r.totalPenerimaan),
+                  formatRupiahLengkap(r.totalBiayaAdmin),
+                  formatRupiahLengkap(r.totalBayarSemua),
                   '',
                 ],
               ],
@@ -975,7 +981,7 @@ class LaporanExportService {
       sheet,
       row++,
       'Total lunas',
-      formatRupiah(ringkasan.totalNominal),
+      formatRupiahLengkap(ringkasan.totalNominal),
     );
     _barisExcel(sheet, row++, 'Jumlah lunas', '${ringkasan.jumlahLunas}');
     _barisExcel(sheet, row++, 'Jumlah menunggu', '${ringkasan.jumlahPending}');
@@ -1089,7 +1095,7 @@ class LaporanExportService {
           ),
           pw.SizedBox(height: 12),
           pw.Text(
-            'Total pemasukan: ${formatRupiah(data.total.total)} '
+            'Total pemasukan: ${formatRupiahLengkap(data.total.total)} '
             '(${data.total.jumlahTransaksi} transaksi lunas)',
             style: pw.TextStyle(
               fontSize: 11,
@@ -1152,7 +1158,7 @@ class LaporanExportService {
       'Periode',
       '${formatTanggal(data.dari)} s/d ${formatTanggal(data.sampai)}',
     );
-    _barisExcel(sheet, row++, 'Total', formatRupiah(data.total.total));
+    _barisExcel(sheet, row++, 'Total', formatRupiahLengkap(data.total.total));
     row += 1;
 
     _headerExcel(sheet, row++, [
@@ -1237,11 +1243,16 @@ class LaporanExportService {
   // ---------------------------------------------------------------------------
 
   static pw.Widget _footer(pw.Context context) {
+    final dicetakPada = formatTanggalJam(DateTime.now());
     return pw.Row(
       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
       children: [
         pw.Text(
           AppBranding.appName,
+          style: const pw.TextStyle(fontSize: 7.5, color: _textMuted),
+        ),
+        pw.Text(
+          'Dicetak: $dicetakPada',
           style: const pw.TextStyle(fontSize: 7.5, color: _textMuted),
         ),
         pw.Text(
@@ -1625,7 +1636,7 @@ class LaporanExportService {
 
     tambah(
       'Total lunas',
-      formatRupiah(ringkasan.totalNominal),
+      formatRupiahLengkap(ringkasan.totalNominal),
       highlight: true,
     );
     tambah('Transaksi lunas', '${ringkasan.jumlahLunas}');
@@ -1696,7 +1707,7 @@ class LaporanExportService {
             (trx) => [
               trx.kodeStruk,
               trx.jenisHewan,
-              formatRupiah(trx.nominal),
+              formatRupiahLengkap(trx.nominal),
               trx.metode,
               _statusLabel(trx.status),
               trx.petugasNama ?? '-',
@@ -1734,7 +1745,7 @@ class LaporanExportService {
               item.nama,
               item.email ?? '-',
               '${item.jumlah}',
-              formatRupiah(item.total),
+              formatRupiahLengkap(item.total),
             ],
           )
           .toList(),
@@ -1758,18 +1769,26 @@ class LaporanExportService {
         ...data.periode.map(
           (periode) => [
             periode.label,
-            formatRupiah(periode.untuk(PestaModel.kategoriRambuSolo).total),
-            formatRupiah(periode.untuk(PestaModel.kategoriRambuTuka).total),
-            formatRupiah(periode.untuk('TANPA_KATEGORI').total),
-            formatRupiah(periode.total),
+            formatRupiahLengkap(
+              periode.untuk(PestaModel.kategoriRambuSolo).total,
+            ),
+            formatRupiahLengkap(
+              periode.untuk(PestaModel.kategoriRambuTuka).total,
+            ),
+            formatRupiahLengkap(periode.untuk('TANPA_KATEGORI').total),
+            formatRupiahLengkap(periode.total),
           ],
         ),
         [
           'TOTAL',
-          formatRupiah(data.total.untuk(PestaModel.kategoriRambuSolo).total),
-          formatRupiah(data.total.untuk(PestaModel.kategoriRambuTuka).total),
-          formatRupiah(data.total.untuk('TANPA_KATEGORI').total),
-          formatRupiah(data.total.total),
+          formatRupiahLengkap(
+            data.total.untuk(PestaModel.kategoriRambuSolo).total,
+          ),
+          formatRupiahLengkap(
+            data.total.untuk(PestaModel.kategoriRambuTuka).total,
+          ),
+          formatRupiahLengkap(data.total.untuk('TANPA_KATEGORI').total),
+          formatRupiahLengkap(data.total.total),
         ],
       ],
       highlightRowIndex: data.periode.length + 1,
@@ -1801,10 +1820,10 @@ class LaporanExportService {
             formatTanggal(acara.tanggalAcara),
             acara.kecamatan ?? '-',
             '${acara.jumlahTransaksi}',
-            formatRupiah(acara.total),
+            formatRupiahLengkap(acara.total),
           ],
         ),
-        ['TOTAL', '', '', '', '', formatRupiah(rincian.total)],
+        ['TOTAL', '', '', '', '', formatRupiahLengkap(rincian.total)],
       ],
       highlightRowIndex: rincian.acara.length + 1,
       cellAlignments: const {
@@ -1814,7 +1833,32 @@ class LaporanExportService {
     );
   }
 
+  static pw.Widget _ttdPetugasGraphic() {
+    return pw.CustomPaint(
+      size: const PdfPoint(96, 30),
+      painter: (canvas, size) {
+        canvas
+          ..setStrokeColor(_royalBlueDeep)
+          ..setLineWidth(1.3)
+          ..moveTo(6, 10)
+          ..curveTo(18, 28, 34, 26, 26, 12)
+          ..curveTo(20, 4, 38, 8, 48, 20)
+          ..curveTo(56, 26, 62, 10, 74, 18)
+          ..curveTo(82, 22, 88, 12, 92, 16)
+          ..strokePath()
+          ..setLineWidth(0.9)
+          ..moveTo(14, 7)
+          ..curveTo(42, 11, 68, 9, 88, 6)
+          ..strokePath();
+      },
+    );
+  }
+
   static pw.Widget _tandaTangan(String? dibuatOleh) {
+    final hasPembuat =
+        dibuatOleh != null &&
+        dibuatOleh.trim().isNotEmpty &&
+        dibuatOleh.trim() != '-';
     return pw.Row(
       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
       crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -1822,10 +1866,21 @@ class LaporanExportService {
         pw.Column(
           children: [
             pw.Text('Dibuat oleh', style: const pw.TextStyle(fontSize: 9)),
-            pw.SizedBox(height: 42),
+            if (hasPembuat) ...[
+              pw.SizedBox(height: 6),
+              _ttdPetugasGraphic(),
+              pw.SizedBox(height: 6),
+            ] else
+              pw.SizedBox(height: 42),
             pw.Text(
-              dibuatOleh ?? '(...................)',
-              style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+              hasPembuat ? dibuatOleh.trim() : '(...................)',
+              style: pw.TextStyle(
+                fontSize: 9,
+                fontWeight: pw.FontWeight.bold,
+                decoration: hasPembuat
+                    ? pw.TextDecoration.underline
+                    : pw.TextDecoration.none,
+              ),
             ),
             pw.Text(
               'Petugas Pajak',

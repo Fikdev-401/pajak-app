@@ -295,6 +295,19 @@ class _Ringkasan extends StatelessWidget {
           const SizedBox(height: 6),
           InfoRow(label: 'Jenis hewan', value: transaksi.jenisTangkeanLabel),
           InfoRow(label: 'Metode', value: transaksi.metode),
+          InfoRow(
+            label: 'Nilai pajak',
+            value: formatRupiahLengkap(transaksi.nominal),
+          ),
+          if (transaksi.biayaAdmin > 0)
+            InfoRow(
+              label: 'Biaya admin & layanan',
+              value: formatRupiahLengkap(transaksi.biayaAdmin),
+            ),
+          InfoRow(
+            label: 'Total tagihan',
+            value: formatRupiahLengkap(transaksi.totalBayarEffective),
+          ),
         ],
       ),
     );
@@ -335,7 +348,7 @@ class _KartuQr extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            formatRupiah(pembayaran.totalDibayar),
+            formatRupiahLengkap(pembayaran.totalDibayar),
             style: theme.textTheme.headlineSmall?.copyWith(
               color: AppTheme.royalBlueDeep,
               fontWeight: FontWeight.w800,
@@ -349,8 +362,8 @@ class _KartuQr extends StatelessWidget {
           if (pembayaran.uniqueCode != null && pembayaran.uniqueCode! > 0) ...[
             const SizedBox(height: 4),
             Text(
-              'Pajak ${formatRupiah(pembayaran.baseAmount)} + kode unik '
-              '${formatRupiah(pembayaran.uniqueCode!)}',
+              'Tagihan ${formatRupiahLengkap(pembayaran.baseAmount)} + kode unik '
+              '${formatRupiahLengkap(pembayaran.uniqueCode!)}',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: AppTheme.royalBlue,
@@ -648,9 +661,9 @@ class _CatatanNominal extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Nominal pajak resmi di struk tetap '
-              '${formatRupiah(pembayaran.baseAmount)}. Kode unik '
-              '${formatRupiah(pembayaran.uniqueCode ?? 0)} adalah bagian dari '
+              'Nominal tagihan resmi (pajak + biaya admin) tetap '
+              '${formatRupiahLengkap(pembayaran.baseAmount)}. Kode unik '
+              '${formatRupiahLengkap(pembayaran.uniqueCode ?? 0)} adalah bagian dari '
               'total transfer dan bukan kelebihan bayar.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: AppTheme.royalBlueDeep,

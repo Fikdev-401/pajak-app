@@ -89,10 +89,24 @@ class TransaksiModel {
         : (pestaAlamat != null && pestaAlamat!.trim().isNotEmpty
               ? pestaAlamat!.trim()
               : null);
+    final lowerUtama = alamatUtama?.toLowerCase() ?? '';
+    final lembangClean = lembang?.trim();
+    final kecamatanClean = kecamatan?.trim();
+
     final parts = <String>[
       ?alamatUtama,
-      if (lembang != null && lembang!.trim().isNotEmpty) lembang!.trim(),
-      if (kecamatan != null && kecamatan!.trim().isNotEmpty) kecamatan!.trim(),
+      if (lembangClean != null &&
+          lembangClean.isNotEmpty &&
+          !lowerUtama.contains(lembangClean.toLowerCase()))
+        lembangClean,
+      if (kecamatanClean != null &&
+          kecamatanClean.isNotEmpty &&
+          !lowerUtama.contains(kecamatanClean.toLowerCase()) &&
+          (lembangClean == null ||
+              !lembangClean.toLowerCase().contains(
+                kecamatanClean.toLowerCase(),
+              )))
+        kecamatanClean,
     ];
     if (parts.isEmpty) return '-';
     final hasKab = parts.any(

@@ -125,6 +125,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(find.text('Data Penanggungjawab Acara'), findsOneWidget);
+      expect(find.text('Ditujukan untuk (opsional)'), findsNothing);
+
+      await tester.scrollUntilVisible(
+        find.text('Alamat pesta'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
       expect(find.text('Alamat pesta'), findsOneWidget);
       expect(find.text('Tanggal mulai'), findsOneWidget);
       expect(find.text('Tanggal selesai'), findsOneWidget);

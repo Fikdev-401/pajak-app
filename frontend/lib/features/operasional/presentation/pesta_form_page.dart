@@ -29,7 +29,6 @@ class _PestaFormPageState extends State<PestaFormPage> {
   final _lembang = TextEditingController();
   final _noSuratIzin = TextEditingController();
   final _pemilikEmail = TextEditingController();
-  final _ditujukanUntuk = TextEditingController();
   final _catatan = TextEditingController();
 
   late DateTime _tanggalAcara = _dateOnly(DateTime.now());
@@ -52,7 +51,6 @@ class _PestaFormPageState extends State<PestaFormPage> {
       _lembang,
       _noSuratIzin,
       _pemilikEmail,
-      _ditujukanUntuk,
       _catatan,
     ]) {
       controller.dispose();
@@ -128,9 +126,6 @@ class _PestaFormPageState extends State<PestaFormPage> {
         pemilikEmail: _pemilikEmail.text.trim().isEmpty
             ? null
             : _pemilikEmail.text.trim(),
-        ditujukanUntuk: _ditujukanUntuk.text.trim().isEmpty
-            ? null
-            : _ditujukanUntuk.text.trim(),
         catatan: _catatan.text.trim().isEmpty ? null : _catatan.text.trim(),
       );
       if (!mounted) return;
@@ -164,7 +159,7 @@ class _PestaFormPageState extends State<PestaFormPage> {
         children: [
           const KatongkonanPageHeader(
             title: 'Input Data Pesta',
-            subtitle: 'Pendaftaran Acara Adat & Pemilik',
+            subtitle: 'Pendaftaran Acara Adat & Penanggungjawab Acara',
             icon: Icons.festival_rounded,
             showBack: true,
           ),
@@ -178,9 +173,87 @@ class _PestaFormPageState extends State<PestaFormPage> {
                     sliver: SliverList.list(
                       children: [
                         _FormSectionCard(
+                          icon: Icons.person_pin_circle_rounded,
+                          title: 'Data Penanggungjawab Acara',
+                          subtitle: 'Identitas penanggungjawab acara adat',
+                          children: [
+                            TextFormField(
+                              controller: _namaPemilik,
+                              enabled: !_saving,
+                              decoration: const InputDecoration(
+                                labelText: 'Nama penanggungjawab acara',
+                                prefixIcon: Icon(Icons.person_outline_rounded),
+                              ),
+                              validator: _required,
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _nik,
+                              enabled: !_saving,
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              decoration: const InputDecoration(
+                                labelText: 'NIK (opsional)',
+                                prefixIcon: Icon(Icons.badge_outlined),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _noHp,
+                              enabled: !_saving,
+                              keyboardType: TextInputType.phone,
+                              decoration: const InputDecoration(
+                                labelText: 'HP / WhatsApp',
+                                prefixIcon: Icon(Icons.phone_outlined),
+                              ),
+                              validator: _required,
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _alamat,
+                              enabled: !_saving,
+                              decoration: const InputDecoration(
+                                labelText: 'Alamat penanggungjawab acara',
+                                hintText:
+                                    'Domisili penanggungjawab (bila berbeda dari alamat pesta)',
+                                prefixIcon: Icon(Icons.home_outlined),
+                              ),
+                              validator: _required,
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _pemilikEmail,
+                              enabled: !_saving,
+                              keyboardType: TextInputType.emailAddress,
+                              decoration: const InputDecoration(
+                                labelText:
+                                    'Email akun penanggungjawab (opsional)',
+                                prefixIcon: Icon(Icons.alternate_email_rounded),
+                                helperText:
+                                    'Tautkan pesta ke akun warga (role USER). '
+                                    'Penanggungjawab akan melihat pesta ini di aplikasinya.',
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _catatan,
+                              enabled: !_saving,
+                              maxLines: 2,
+                              decoration: const InputDecoration(
+                                labelText: 'Catatan (opsional)',
+                                prefixIcon: Icon(Icons.notes_rounded),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        _FormSectionCard(
                           icon: Icons.festival_rounded,
-                          title: 'Identitas Acara Adat',
-                          subtitle: 'Lengkapi kategori, izin, dan jadwal pesta',
+                          title: 'Lokasi & Jadwal Acara Adat',
+                          subtitle:
+                              'Lengkapi nama pesta, alamat pesta, wilayah, dan jadwal',
                           children: [
                             TextFormField(
                               controller: _namaPesta,
@@ -238,6 +311,32 @@ class _PestaFormPageState extends State<PestaFormPage> {
                                 prefixIcon: Icon(Icons.location_on_outlined),
                               ),
                               validator: _required,
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _lembang,
+                                    enabled: !_saving,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Lembang / Kelurahan',
+                                    ),
+                                    validator: _required,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _kecamatan,
+                                    enabled: !_saving,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Kecamatan',
+                                    ),
+                                    validator: _required,
+                                  ),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 12),
                             Row(
@@ -321,117 +420,6 @@ class _PestaFormPageState extends State<PestaFormPage> {
                                     ),
                                   ),
                                 ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        _FormSectionCard(
-                          icon: Icons.person_pin_circle_rounded,
-                          title: 'Data Pemilik & Wilayah',
-                          subtitle: 'Identitas penanggung jawab acara adat',
-                          children: [
-                            TextFormField(
-                              controller: _namaPemilik,
-                              enabled: !_saving,
-                              decoration: const InputDecoration(
-                                labelText: 'Nama pemilik',
-                                prefixIcon: Icon(Icons.person_outline_rounded),
-                              ),
-                              validator: _required,
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _nik,
-                              enabled: !_saving,
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                              ],
-                              decoration: const InputDecoration(
-                                labelText: 'NIK (opsional)',
-                                prefixIcon: Icon(Icons.badge_outlined),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _noHp,
-                              enabled: !_saving,
-                              keyboardType: TextInputType.phone,
-                              decoration: const InputDecoration(
-                                labelText: 'HP / WhatsApp',
-                                prefixIcon: Icon(Icons.phone_outlined),
-                              ),
-                              validator: _required,
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _alamat,
-                              enabled: !_saving,
-                              decoration: const InputDecoration(
-                                labelText: 'Alamat pemilik',
-                                hintText:
-                                    'Domisili pemilik (bila berbeda dari alamat pesta)',
-                                prefixIcon: Icon(Icons.home_outlined),
-                              ),
-                              validator: _required,
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextFormField(
-                                    controller: _lembang,
-                                    enabled: !_saving,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Lembang / Kelurahan',
-                                    ),
-                                    validator: _required,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: TextFormField(
-                                    controller: _kecamatan,
-                                    enabled: !_saving,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Kecamatan',
-                                    ),
-                                    validator: _required,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _pemilikEmail,
-                              enabled: !_saving,
-                              keyboardType: TextInputType.emailAddress,
-                              decoration: const InputDecoration(
-                                labelText: 'Email akun pemilik (opsional)',
-                                prefixIcon: Icon(Icons.alternate_email_rounded),
-                                helperText:
-                                    'Tautkan pesta ke akun warga (role USER). '
-                                    'Pemilik akan melihat pesta ini di aplikasinya.',
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _ditujukanUntuk,
-                              enabled: !_saving,
-                              decoration: const InputDecoration(
-                                labelText: 'Ditujukan untuk (opsional)',
-                                prefixIcon: Icon(Icons.groups_outlined),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _catatan,
-                              enabled: !_saving,
-                              maxLines: 2,
-                              decoration: const InputDecoration(
-                                labelText: 'Catatan (opsional)',
-                                prefixIcon: Icon(Icons.notes_rounded),
                               ),
                             ),
                           ],

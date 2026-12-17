@@ -79,9 +79,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Pesta terbaru otomatis terpilih pertama.
+      // Pesta terbaru otomatis terpilih pertama, dan field wajib pajak tetap kosong.
       expect(find.text('Pesta Terbaru Desember'), findsOneWidget);
-      expect(find.text('Elisabeth Baru'), findsOneWidget);
+      expect(find.textContaining('Elisabeth Baru'), findsOneWidget);
 
       // Buka pemilih pesta.
       await tester.tap(find.text('Pesta Terbaru Desember'));
@@ -129,7 +129,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Pesta Lama Oktober'), findsOneWidget);
-      expect(find.text('Anton Lama'), findsOneWidget);
+      expect(find.textContaining('Anton Lama'), findsOneWidget);
+      expect(find.text('Anton Lama'), findsNothing);
     },
   );
 }

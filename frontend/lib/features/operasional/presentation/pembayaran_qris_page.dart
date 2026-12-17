@@ -293,7 +293,14 @@ class _Ringkasan extends StatelessWidget {
           const SizedBox(height: 12),
           const Divider(height: 1, color: AppTheme.line),
           const SizedBox(height: 6),
-          InfoRow(label: 'Jenis hewan', value: transaksi.jenisTangkeanLabel),
+          InfoRow(
+            label: 'Tanggal & Jam',
+            value: formatTanggalJam(transaksi.paidAt ?? transaksi.createdAt),
+          ),
+          InfoRow(
+            label: 'Jenis Tangkean Sura\'',
+            value: transaksi.jenisTangkeanLabel,
+          ),
           InfoRow(label: 'Metode', value: transaksi.metode),
           InfoRow(
             label: 'Nilai pajak',

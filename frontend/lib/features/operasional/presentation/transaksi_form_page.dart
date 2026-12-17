@@ -34,7 +34,6 @@ class _TransaksiFormPageState extends State<TransaksiFormPage> {
   final _wajibPajakHp = TextEditingController();
   final _keterangan = TextEditingController();
   final _yangDituju = TextEditingController();
-  final _untukKeperluan = TextEditingController();
 
   bool _loaded = false;
   bool _loading = true;
@@ -46,11 +45,6 @@ class _TransaksiFormPageState extends State<TransaksiFormPage> {
   int _resetCount = 0;
   String _jenisHewan = 'KERBAU';
   String _metodePilihan = 'TUNAI';
-
-  String _lastAutoNama = '';
-  String _lastAutoAlamat = '';
-  String _lastAutoHp = '';
-  String _lastAutoDituju = '';
 
   @override
   void didChangeDependencies() {
@@ -67,7 +61,6 @@ class _TransaksiFormPageState extends State<TransaksiFormPage> {
     _wajibPajakHp.dispose();
     _keterangan.dispose();
     _yangDituju.dispose();
-    _untukKeperluan.dispose();
     super.dispose();
   }
 
@@ -100,7 +93,6 @@ class _TransaksiFormPageState extends State<TransaksiFormPage> {
         _pestaId = nextPestaId;
         _loading = false;
       });
-      _applyPestaAutoFill(_findPesta(nextPestaId));
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -156,64 +148,24 @@ class _TransaksiFormPageState extends State<TransaksiFormPage> {
     _onPestaChanged(picked.id);
   }
 
-  String _formatAlamatPesta(PestaModel pesta) {
-    final base = pesta.alamat.trim();
-    final extra = <String>[
-      if (pesta.lembang.trim().isNotEmpty &&
-          !base.toLowerCase().contains(pesta.lembang.trim().toLowerCase()))
-        pesta.lembang.trim(),
-      if (pesta.kecamatan.trim().isNotEmpty &&
-          !base.toLowerCase().contains(pesta.kecamatan.trim().toLowerCase()))
-        pesta.kecamatan.trim(),
-    ];
-    return [if (base.isNotEmpty) base, ...extra].join(', ');
-  }
-
-  void _applyPestaAutoFill(PestaModel? pesta, {bool force = false}) {
-    final nextNama = pesta?.namaPemilik.trim() ?? '';
-    final nextAlamat = pesta == null ? '' : _formatAlamatPesta(pesta);
-    final nextHp = pesta?.noHp.trim() ?? '';
-    final nextDituju = pesta?.ditujukanUntuk?.trim() ?? '';
-
-    if (force ||
-        _wajibPajakNama.text.trim().isEmpty ||
-        _wajibPajakNama.text.trim() == _lastAutoNama) {
-      _wajibPajakNama.text = nextNama;
-    }
-    if (force ||
-        _wajibPajakAlamat.text.trim().isEmpty ||
-        _wajibPajakAlamat.text.trim() == _lastAutoAlamat) {
-      _wajibPajakAlamat.text = nextAlamat;
-    }
-    if (force ||
-        _wajibPajakHp.text.trim().isEmpty ||
-        _wajibPajakHp.text.trim() == _lastAutoHp) {
-      _wajibPajakHp.text = nextHp;
-    }
-    if (force ||
-        _yangDituju.text.trim().isEmpty ||
-        _yangDituju.text.trim() == _lastAutoDituju) {
-      _yangDituju.text = nextDituju;
-    }
-
-    _lastAutoNama = nextNama;
-    _lastAutoAlamat = nextAlamat;
-    _lastAutoHp = nextHp;
-    _lastAutoDituju = nextDituju;
+  void _clearWajibPajakFields() {
+    _wajibPajakNama.clear();
+    _wajibPajakAlamat.clear();
+    _wajibPajakHp.clear();
+    _yangDituju.clear();
+    _keterangan.clear();
   }
 
   void _onPestaChanged(int? id) {
-    final selected = _findPesta(id);
     setState(() {
       _pestaId = id;
     });
-    _applyPestaAutoFill(selected);
+    _clearWajibPajakFields();
   }
 
   void _resetForm() {
     final targetPestaId =
         widget.initialPesta?.id ?? (_pesta.isNotEmpty ? _pesta.first.id : null);
-    final targetPesta = _findPesta(targetPestaId);
 
     setState(() {
       _formKey = GlobalKey<FormState>();
@@ -223,9 +175,7 @@ class _TransaksiFormPageState extends State<TransaksiFormPage> {
       _metodePilihan = 'TUNAI';
     });
 
-    _keterangan.clear();
-    _untukKeperluan.clear();
-    _applyPestaAutoFill(targetPesta, force: true);
+    _clearWajibPajakFields();
     showMessage(context, 'Form transaksi dikembalikan ke setelan awal.');
   }
 
@@ -265,7 +215,7 @@ class _TransaksiFormPageState extends State<TransaksiFormPage> {
             wajibPajakAlamat: _wajibPajakAlamat.text,
             wajibPajakHp: _wajibPajakHp.text,
             yangDituju: _yangDituju.text,
-            untukKeperluan: _untukKeperluan.text,
+            untukKeperluan: '',
             keterangan: _keterangan.text,
             biayaAdmin: settings.biayaAdminAktif,
           );
@@ -654,7 +604,38 @@ class _TransaksiFormPageState extends State<TransaksiFormPage> {
           ),
           const SizedBox(height: 16),
 
-          // 7. Nilai Pajak
+          // 6. Tujuan (Opsional)
+          const _FieldLabel(icon: Icons.person_pin_rounded, label: 'Tujuan'),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: _yangDituju,
+            enabled: !_saving,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              hintText: 'Contoh: Keluarga Alm. ... (Opsional)',
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // 7. Keterangan (Opsional)
+          const _FieldLabel(
+            icon: Icons.description_rounded,
+            label: 'Keterangan',
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: _keterangan,
+            enabled: !_saving,
+            minLines: 2,
+            maxLines: 3,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              hintText: 'Masukkan Keterangan (Opsional)...',
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // 8. Nilai Pajak
           const _FieldLabel(
             icon: Icons.calculate_rounded,
             label: 'Nilai Pajak',
@@ -732,10 +713,10 @@ class _TransaksiFormPageState extends State<TransaksiFormPage> {
           ),
           const SizedBox(height: 16),
 
-          // 8. Metode Pembayaran
+          // 9. Jenis Pembayaran
           const _FieldLabel(
             icon: Icons.payments_rounded,
-            label: 'Metode Pembayaran',
+            label: 'Jenis Pembayaran',
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -773,82 +754,6 @@ class _TransaksiFormPageState extends State<TransaksiFormPage> {
             style: theme.textTheme.bodySmall?.copyWith(
               color: AppTheme.muted,
               fontSize: 12,
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // 9. Keterangan
-          const _FieldLabel(
-            icon: Icons.description_rounded,
-            label: 'Keterangan',
-          ),
-          const SizedBox(height: 8),
-          TextFormField(
-            controller: _keterangan,
-            enabled: !_saving,
-            minLines: 2,
-            maxLines: 3,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              hintText: 'Masukkan Keterangan (Opsional)...',
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // 10. Detail Tambahan (Opsional)
-          Theme(
-            data: theme.copyWith(dividerColor: Colors.transparent),
-            child: Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FBFF),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppTheme.line),
-              ),
-              child: ExpansionTile(
-                tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-                childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                iconColor: AppTheme.royalBlue,
-                collapsedIconColor: AppTheme.royalBlue,
-                title: Text(
-                  'Detail Tambahan (Opsional)',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: AppTheme.royalBlueDeep,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                  ),
-                ),
-                children: [
-                  const _FieldLabel(
-                    icon: Icons.person_pin_rounded,
-                    label: 'Yang Dituju',
-                  ),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _yangDituju,
-                    enabled: !_saving,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(
-                      hintText: 'Contoh: Keluarga Alm. ...',
-                      fillColor: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  const _FieldLabel(
-                    icon: Icons.assignment_rounded,
-                    label: 'Untuk Keperluan',
-                  ),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _untukKeperluan,
-                    enabled: !_saving,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      hintText: 'Contoh: Pajak Potong Hewan Rambu Solo\'',
-                      fillColor: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
         ],

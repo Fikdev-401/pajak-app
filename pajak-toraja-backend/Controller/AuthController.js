@@ -232,7 +232,20 @@ class AuthController {
       const userId = parseInt(req.params.id);
       const { newRole } = req.body;
 
-      const validRoles = ["USER", "ADMIN", "SUPER_ADMIN", "PIMPINAN", "OPD", "PEMUNGUT"];
+      const validRoles = [
+        "USER",
+        "ADMIN",
+        "SUPER_ADMIN",
+        "PIMPINAN",
+        "OPD",
+        "PEMUNGUT",
+        "ADMIN_BAPENDA",
+        "PIMPINAN_BAPENDA",
+        "BKAD",
+        "SEKDA",
+        "BUPATI",
+        "WAKIL_BUPATI",
+      ];
       // Aplikasi versi lama masih mengirim CUSTOMER/PEMILIK_PESTA.
       const requested = String(newRole || '').toUpperCase();
       const normalized = ["CUSTOMER", "PEMILIK_PESTA"].includes(requested) ? "USER" : requested;

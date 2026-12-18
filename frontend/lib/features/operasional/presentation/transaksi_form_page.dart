@@ -76,7 +76,9 @@ class _TransaksiFormPageState extends State<TransaksiFormPage> {
         repository.getTarif(),
       ]);
       if (!mounted) return;
-      final pesta = _sortPestaTerbaru(results[0] as List<PestaModel>);
+      final pesta = _sortPestaTerbaru(
+        _filterPestaAktifDanMendatang(results[0] as List<PestaModel>),
+      );
       if (widget.initialPesta != null &&
           !pesta.any((item) => item.id == widget.initialPesta!.id)) {
         pesta.insert(0, widget.initialPesta!);
@@ -111,6 +113,20 @@ class _TransaksiFormPageState extends State<TransaksiFormPage> {
     }
     if (widget.initialPesta?.id == id) return widget.initialPesta;
     return null;
+  }
+
+  static List<PestaModel> _filterPestaAktifDanMendatang(
+    List<PestaModel> items,
+  ) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return items.where((item) {
+      final batas = item.tanggalSelesai ?? item.tanggalAcara;
+      if (batas == null) return false;
+      final local = batas.toLocal();
+      final batasDate = DateTime(local.year, local.month, local.day);
+      return !batasDate.isBefore(today);
+    }).toList();
   }
 
   static List<PestaModel> _sortPestaTerbaru(List<PestaModel> items) {

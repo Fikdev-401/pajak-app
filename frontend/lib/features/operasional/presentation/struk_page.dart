@@ -103,6 +103,7 @@ class _StrukPageState extends State<StrukPage> {
         namaDinas: settings.namaDinas,
         nomorWaAduan: settings.nomorWaAduan,
         petugasFallback: petugasFallback,
+        ukuranKertas: settings.ukuranKertas,
       );
     } catch (error) {
       if (!mounted) return;
@@ -124,6 +125,7 @@ class _StrukPageState extends State<StrukPage> {
         namaDinas: settings.namaDinas,
         nomorWaAduan: settings.nomorWaAduan,
         petugasFallback: petugasFallback,
+        ukuranKertas: settings.ukuranKertas,
       );
     } catch (error) {
       if (!mounted) return;

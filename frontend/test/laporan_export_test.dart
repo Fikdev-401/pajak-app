@@ -232,9 +232,26 @@ void main() {
       },
     });
 
-    final pdf = await LaporanExportService.pdfBuktiPembayaranBytes(trx);
-    expect(pdf.length, greaterThan(1000));
-    expect(String.fromCharCodes(pdf.take(4)), '%PDF');
+    final pdf80 = await LaporanExportService.pdfBuktiPembayaranBytes(
+      trx,
+      ukuranKertas: '80mm',
+    );
+    expect(pdf80.length, greaterThan(1000));
+    expect(String.fromCharCodes(pdf80.take(4)), '%PDF');
+
+    final pdf58 = await LaporanExportService.pdfBuktiPembayaranBytes(
+      trx,
+      ukuranKertas: '58mm',
+    );
+    expect(pdf58.length, greaterThan(1000));
+    expect(String.fromCharCodes(pdf58.take(4)), '%PDF');
+
+    final pdfA4 = await LaporanExportService.pdfBuktiPembayaranBytes(
+      trx,
+      ukuranKertas: 'A4',
+    );
+    expect(pdfA4.length, greaterThan(1000));
+    expect(String.fromCharCodes(pdfA4.take(4)), '%PDF');
   });
 
   test('rekap kecamatan menghasilkan PDF valid', () async {

@@ -28,6 +28,8 @@ const {
     bangunRekapAcara,
     bangunRekapKecamatan,
     bangunRekapPenyetor,
+    bangunRekapKelurahan,
+    bangunRekapPesta,
 } = require('../lib/laporan');
 
 const router = express.Router();
@@ -1048,6 +1050,117 @@ router.get('/laporan/rekap/penyetor', protect, reportProtect, async (req, res) =
         return res.json({ status: true, data });
     } catch (error) {
         return res.status(500).json({ status: false, message: 'Gagal memuat rekap penyetor.', error: error.message });
+    }
+});
+
+/** Rekap penerimaan per kelurahan/lembang (transaksi LUNAS) pada bulan/tahun tertentu. */
+router.get('/laporan/rekap/kelurahan', protect, reportProtect, async (req, res) => {
+    try {
+        const offset = offsetMenit(req.query.tz);
+        const kini = bagianLokal(new Date(), offset);
+
+        const rawBulan = req.query.bulan !== undefined && String(req.query.bulan).trim() !== ''
+            ? Number(req.query.bulan)
+            : kini.bulan + 1;
+        const rawTahun = req.query.tahun !== undefined && String(req.query.tahun).trim() !== ''
+            ? Number(req.query.tahun)
+            : kini.tahun;
+
+        if (!Number.isInteger(rawBulan) || rawBulan < 1 || rawBulan > 12) {
+            return badRequest(res, 'Bulan harus bilangan bulat 1 sampai 12.');
+        }
+        if (!Number.isInteger(rawTahun) || rawTahun < 1900 || rawTahun > 2200) {
+            return badRequest(res, 'Tahun tidak valid.');
+        }
+
+        const rentang = rentangPeriode(`${rawTahun}-${String(rawBulan).padStart(2, '0')}`, 'bulan', offset);
+        if (!rentang) return badRequest(res, 'Periode bulan/tahun tidak valid.');
+
+        const scope = await scopeFor(req.user);
+        const transaksiList = await prisma.transaksi.findMany({
+            where: {
+                status: 'LUNAS',
+                AND: [transaksiWhereFromScope(scope), filterTanggalBayar(rentang.dari, rentang.sampai)],
+            },
+            include: { pesta: true },
+            orderBy: [{ paidAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        });
+
+        const data = bangunRekapKelurahan({
+            transaksiList,
+            bulan: rawBulan,
+            tahun: rawTahun,
+            kecamatan: req.query.kecamatan,
+            kelurahan: req.query.kelurahan,
+            dari: rentang.dari,
+            sampai: rentang.sampai,
+            tzOffsetMinutes: offset,
+        });
+
+        return res.json({ status: true, data });
+    } catch (error) {
+        return res.status(500).json({ status: false, message: 'Gagal memuat rekap kelurahan.', error: error.message });
+    }
+});
+
+/** Rekap transaksi LUNAS per pesta. */
+router.get('/laporan/rekap/pesta', protect, reportProtect, async (req, res) => {
+    try {
+        const offset = offsetMenit(req.query.tz);
+        const kini = bagianLokal(new Date(), offset);
+
+        const hasBulan = req.query.bulan !== undefined && String(req.query.bulan).trim() !== '';
+        const hasTahun = req.query.tahun !== undefined && String(req.query.tahun).trim() !== '';
+
+        let rentang = null;
+        if (hasBulan || hasTahun) {
+            const tahun = hasTahun ? Number(req.query.tahun) : kini.tahun;
+            if (!Number.isInteger(tahun) || tahun < 1900 || tahun > 2200) {
+                return badRequest(res, 'Tahun tidak valid.');
+            }
+            if (hasBulan) {
+                const bulan = Number(req.query.bulan);
+                if (!Number.isInteger(bulan) || bulan < 1 || bulan > 12) {
+                    return badRequest(res, 'Bulan harus bilangan bulat 1 sampai 12.');
+                }
+                rentang = rentangPeriode(`${tahun}-${String(bulan).padStart(2, '0')}`, 'bulan', offset);
+            } else {
+                rentang = rentangPeriode(`${tahun}`, 'tahun', offset);
+            }
+            if (!rentang) return badRequest(res, 'Periode tidak valid.');
+        }
+
+        const scope = await scopeFor(req.user);
+        const txAnd = [transaksiWhereFromScope(scope)];
+        if (rentang) txAnd.push(filterTanggalBayar(rentang.dari, rentang.sampai));
+
+        const [pestaList, transaksiList] = await Promise.all([
+            prisma.pesta.findMany({
+                where: pestaWhereFromScope(scope),
+                orderBy: [{ tanggalAcara: 'desc' }, { id: 'desc' }],
+            }),
+            prisma.transaksi.findMany({
+                where: {
+                    status: 'LUNAS',
+                    AND: txAnd,
+                },
+                include: { pesta: true },
+            }),
+        ]);
+
+        const data = bangunRekapPesta({
+            pestaList,
+            transaksiList,
+            kecamatan: req.query.kecamatan,
+            q: req.query.q,
+            dari: rentang ? rentang.dari : null,
+            sampai: rentang ? rentang.sampai : null,
+            tzOffsetMinutes: offset,
+        });
+
+        return res.json({ status: true, data });
+    } catch (error) {
+        return res.status(500).json({ status: false, message: 'Gagal memuat rekap pesta.', error: error.message });
     }
 });
 

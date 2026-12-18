@@ -17,24 +17,42 @@ class _FakePickerRepo extends OperasionalRepository {
 
   @override
   Future<List<PestaModel>> getPesta({String? q}) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
     return [
       PestaModel(
+        id: 3,
+        namaPesta: 'Pesta Sudah Lewat',
+        tanggalAcara: today.subtract(const Duration(days: 10)),
+        tanggalSelesai: today.subtract(const Duration(days: 9)),
+        namaPemilik: 'Yohanis Lewat',
+        nik: '7300',
+        alamat: 'Rantepao',
+        noHp: '080000',
+        kecamatan: 'Rantepao',
+        lembang: 'Malango',
+        noSuratIzin: '000/X/2026',
+        kategori: PestaModel.kategoriRambuTuka,
+      ),
+      PestaModel(
         id: 1,
-        namaPesta: 'Pesta Lama Oktober',
-        tanggalAcara: DateTime(2026, 10, 5),
-        namaPemilik: 'Anton Lama',
+        namaPesta: 'Pesta Hari Ini',
+        tanggalAcara: today,
+        tanggalSelesai: today,
+        namaPemilik: 'Anton Hari Ini',
         nik: '7301',
         alamat: 'Makale',
         noHp: '081111',
         kecamatan: 'Makale',
         lembang: 'Bombongan',
-        noSuratIzin: '001/X/2026',
+        noSuratIzin: '001/XII/2026',
         kategori: PestaModel.kategoriRambuTuka,
       ),
       PestaModel(
         id: 2,
-        namaPesta: 'Pesta Terbaru Desember',
-        tanggalAcara: DateTime(2026, 12, 14),
+        namaPesta: 'Pesta Mendatang',
+        tanggalAcara: today.add(const Duration(days: 5)),
+        tanggalSelesai: today.add(const Duration(days: 6)),
         namaPemilik: 'Elisabeth Baru',
         nik: '7302',
         alamat: 'Tongkonan Bamba',
@@ -80,57 +98,64 @@ void main() {
       await tester.pumpAndSettle();
 
       // Pesta terbaru otomatis terpilih pertama, dan field wajib pajak tetap kosong.
-      expect(find.text('Pesta Terbaru Desember'), findsOneWidget);
+      expect(find.text('Pesta Mendatang'), findsOneWidget);
       expect(find.textContaining('Elisabeth Baru'), findsOneWidget);
 
       // Buka pemilih pesta.
-      await tester.tap(find.text('Pesta Terbaru Desember'));
+      await tester.tap(find.text('Pesta Mendatang'));
       await tester.pumpAndSettle();
 
       expect(find.text('Pilih Kegiatan Pesta'), findsOneWidget);
       expect(find.text('Terbaru'), findsWidgets);
 
-      // Cari pesta lama di dalam bottom sheet pemilih pesta.
+      // Pastikan pesta yang sudah lewat tidak ditampilkan, hanya hari ini & mendatang.
       final sheet = find.byType(BottomSheet);
       expect(
         find.descendant(
           of: sheet,
-          matching: find.text('Pesta Terbaru Desember'),
+          matching: find.text('Pesta Sudah Lewat'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: sheet,
+          matching: find.text('Pesta Mendatang'),
         ),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: sheet, matching: find.text('Pesta Lama Oktober')),
+        find.descendant(of: sheet, matching: find.text('Pesta Hari Ini')),
         findsOneWidget,
       );
 
       await tester.enterText(
         find.descendant(of: sheet, matching: find.byType(TextField)),
-        'Anton Lama',
+        'Anton Hari Ini',
       );
       await tester.pumpAndSettle();
 
       expect(
-        find.descendant(of: sheet, matching: find.text('Pesta Lama Oktober')),
+        find.descendant(of: sheet, matching: find.text('Pesta Hari Ini')),
         findsOneWidget,
       );
       expect(
         find.descendant(
           of: sheet,
-          matching: find.text('Pesta Terbaru Desember'),
+          matching: find.text('Pesta Mendatang'),
         ),
         findsNothing,
       );
 
-      // Pilih pesta hasil pencarian dan pastikan form auto-fill.
+      // Pilih pesta hasil pencarian dan pastikan field wajib pajak tetap kosong.
       await tester.tap(
-        find.descendant(of: sheet, matching: find.text('Pesta Lama Oktober')),
+        find.descendant(of: sheet, matching: find.text('Pesta Hari Ini')),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Pesta Lama Oktober'), findsOneWidget);
-      expect(find.textContaining('Anton Lama'), findsOneWidget);
-      expect(find.text('Anton Lama'), findsNothing);
+      expect(find.text('Pesta Hari Ini'), findsOneWidget);
+      expect(find.textContaining('Anton Hari Ini'), findsOneWidget);
+      expect(find.text('Anton Hari Ini'), findsNothing);
     },
   );
 }

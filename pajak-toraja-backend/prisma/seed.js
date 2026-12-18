@@ -3,15 +3,16 @@ const bcrypt = require('bcrypt');
 const prisma = new PrismaClient();
 
 const DEMO_PASSWORD = 'password123';
+const WEB_REPORT_PASSWORD = 'PajakToraja2026!';
 
-async function upsertUser({ name, email, role }, passwordHash) {
+async function upsertUser({ name, email, role }, passwordHash, rawPassword = DEMO_PASSWORD) {
     const user = await prisma.user.upsert({
         where: { email },
         update: { name, passwordHash, role, isVerified: true, status: 'ACTIVE' },
         create: { name, email, passwordHash, role, isVerified: true, status: 'ACTIVE' },
     });
 
-    console.log(`User siap: ${user.email} / ${DEMO_PASSWORD} (role: ${user.role})`);
+    console.log(`User siap: ${user.email} / ${rawPassword} (role: ${user.role})`);
     return user;
 }
 
@@ -46,6 +47,19 @@ async function main() {
         { name: 'User Demo', email: 'user@pajaktoraja.local', role: 'USER' },
         passwordHash,
     );
+
+    const webReportPasswordHash = await bcrypt.hash(WEB_REPORT_PASSWORD, 10);
+    const webReportAccounts = [
+        { name: 'Admin Dinas BAPENDA', email: 'bapenda@pajak-toraja.go.id', role: 'ADMIN_BAPENDA' },
+        { name: 'Pimpinan BAPENDA', email: 'pimpinan.bapenda@pajak-toraja.go.id', role: 'PIMPINAN_BAPENDA' },
+        { name: 'Badan Keuangan Daerah (BKAD)', email: 'bkad@pajak-toraja.go.id', role: 'BKAD' },
+        { name: 'Sekretaris Daerah (SEKDA)', email: 'sekda@pajak-toraja.go.id', role: 'SEKDA' },
+        { name: 'Bupati Tana Toraja', email: 'bupati@pajak-toraja.go.id', role: 'BUPATI' },
+        { name: 'Wakil Bupati Tana Toraja', email: 'wabup@pajak-toraja.go.id', role: 'WAKIL_BUPATI' },
+    ];
+    for (const account of webReportAccounts) {
+        await upsertUser(account, webReportPasswordHash, WEB_REPORT_PASSWORD);
+    }
 
     // Tarif contoh — silakan ubah lewat halaman Tarif.
     const tarifKerbau = await prisma.tarifPajak.upsert({

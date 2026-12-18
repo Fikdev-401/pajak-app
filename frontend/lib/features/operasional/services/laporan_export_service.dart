@@ -95,14 +95,14 @@ class LaporanExportService {
     String? namaDinas,
     String? nomorWaAduan,
     String? petugasFallback,
-    PdfPageFormat pageFormat = PdfPageFormat.a4,
+    String ukuranKertas = '80mm',
   }) async {
     final bytes = await pdfBuktiPembayaranBytes(
       trx,
       namaDinas: namaDinas,
       nomorWaAduan: nomorWaAduan,
       petugasFallback: petugasFallback,
-      pageFormat: pageFormat,
+      ukuranKertas: ukuranKertas,
     );
     await Printing.sharePdf(
       bytes: bytes,
@@ -118,14 +118,14 @@ class LaporanExportService {
     String? namaDinas,
     String? nomorWaAduan,
     String? petugasFallback,
-    PdfPageFormat pageFormat = PdfPageFormat.a4,
+    String ukuranKertas = '80mm',
   }) async {
     final bytes = await pdfBuktiPembayaranBytes(
       trx,
       namaDinas: namaDinas,
       nomorWaAduan: nomorWaAduan,
       petugasFallback: petugasFallback,
-      pageFormat: pageFormat,
+      ukuranKertas: ukuranKertas,
     );
     await Printing.layoutPdf(
       onLayout: (_) async => bytes,
@@ -141,8 +141,30 @@ class LaporanExportService {
     String? namaDinas,
     String? nomorWaAduan,
     String? petugasFallback,
-    PdfPageFormat pageFormat = PdfPageFormat.a4,
+    String ukuranKertas = '80mm',
   }) async {
+    final paper = ukuranKertas.trim().toUpperCase();
+    final is58 = paper == '58MM';
+    final isA4 = paper == 'A4';
+    final isRoll = !isA4;
+
+    final pageFormat = is58
+        ? PdfPageFormat.roll57
+        : (isA4 ? PdfPageFormat.a4 : PdfPageFormat.roll80);
+    final pageMargin = is58
+        ? const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 12)
+        : (isA4
+              ? const pw.EdgeInsets.all(28)
+              : const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 14));
+
+    final kvLabelWidth = is58 ? 54.0 : (isA4 ? 170.0 : 74.0);
+    final kvFontSize = is58 ? 6.2 : (isA4 ? 9.0 : 7.2);
+    final kvValueFontSize = is58 ? 6.5 : (isA4 ? 9.5 : 7.5);
+    final kvVerticalPad = is58 ? 1.5 : (isA4 ? 3.5 : 2.0);
+    final qrSize = is58 ? 52.0 : (isA4 ? 78.0 : 58.0);
+    final ttdWidth = is58 ? 64.0 : (isA4 ? 96.0 : 78.0);
+    final ttdHeight = is58 ? 20.0 : (isA4 ? 30.0 : 24.0);
+
     final emblem = await _loadAssetImage(AppBranding.assetPemkabEmblem);
     final dinasLabel = (namaDinas?.trim().isNotEmpty == true)
         ? namaDinas!.trim()
@@ -165,23 +187,24 @@ class LaporanExportService {
         : 'SMART-KATONGKONAN';
 
     final doc = pw.Document();
-    doc.addPage(
-      pw.MultiPage(
-        pageFormat: pageFormat,
-        margin: const pw.EdgeInsets.all(24),
-        footer: _footer,
-        build: (context) => [
-          _kopHeader(emblem: emblem, namaDinas: dinasLabel, status: trx.status),
-          pw.SizedBox(height: 10),
+    List<pw.Widget> buildContent(pw.Context context) => [
+          _kopHeader(
+            emblem: emblem,
+            namaDinas: dinasLabel,
+            status: trx.status,
+            compact: isRoll,
+            ultraCompact: is58,
+          ),
+          pw.SizedBox(height: isRoll ? 6 : 10),
           pw.Container(
             width: double.infinity,
-            padding: const pw.EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 10,
+            padding: pw.EdgeInsets.symmetric(
+              horizontal: is58 ? 8 : (isRoll ? 10 : 14),
+              vertical: is58 ? 6 : (isRoll ? 7 : 10),
             ),
             decoration: pw.BoxDecoration(
               color: _royalBlue,
-              borderRadius: pw.BorderRadius.circular(6),
+              borderRadius: pw.BorderRadius.circular(isRoll ? 4 : 6),
             ),
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.center,
@@ -189,31 +212,31 @@ class LaporanExportService {
                 pw.Text(
                   'BUKTI PEMBAYARAN',
                   style: pw.TextStyle(
-                    fontSize: 13,
+                    fontSize: is58 ? 9 : (isRoll ? 10.5 : 13),
                     fontWeight: pw.FontWeight.bold,
                     color: PdfColors.white,
-                    letterSpacing: 1.0,
+                    letterSpacing: isRoll ? 0.6 : 1.0,
                   ),
                 ),
-                pw.SizedBox(height: 2),
+                pw.SizedBox(height: isRoll ? 1 : 2),
                 pw.Text(
                   'PAJAK POTONG HEWAN',
                   style: pw.TextStyle(
-                    fontSize: 9.5,
+                    fontSize: is58 ? 6.8 : (isRoll ? 7.8 : 9.5),
                     fontWeight: pw.FontWeight.bold,
                     color: _gold,
-                    letterSpacing: 0.8,
+                    letterSpacing: isRoll ? 0.5 : 0.8,
                   ),
                 ),
               ],
             ),
           ),
-          pw.SizedBox(height: 12),
+          pw.SizedBox(height: isRoll ? 7 : 12),
           pw.Container(
-            padding: const pw.EdgeInsets.all(14),
+            padding: pw.EdgeInsets.all(is58 ? 6 : (isRoll ? 8 : 14)),
             decoration: pw.BoxDecoration(
               color: PdfColors.white,
-              borderRadius: pw.BorderRadius.circular(6),
+              borderRadius: pw.BorderRadius.circular(isRoll ? 4 : 6),
               border: pw.Border.all(color: _borderColor, width: 0.8),
             ),
             child: pw.Column(
@@ -224,54 +247,134 @@ class LaporanExportService {
                   trx.kodeStruk.isEmpty ? '-' : trx.kodeStruk,
                   boldValue: true,
                   valueColor: _royalBlueDeep,
+                  labelWidth: kvLabelWidth,
+                  fontSize: kvFontSize,
+                  valueFontSize: kvValueFontSize,
+                  verticalPadding: kvVerticalPad,
                 ),
                 _buktiKvRow(
                   'Tanggal Pembayaran',
                   formatTanggalJam(trx.paidAt ?? trx.createdAt),
+                  labelWidth: kvLabelWidth,
+                  fontSize: kvFontSize,
+                  valueFontSize: kvValueFontSize,
+                  verticalPadding: kvVerticalPad,
                 ),
                 _buktiKvRow(
                   'Acara / Pesta',
                   trx.namaPesta?.trim().isNotEmpty == true
                       ? trx.namaPesta!.trim()
                       : '-',
+                  labelWidth: kvLabelWidth,
+                  fontSize: kvFontSize,
+                  valueFontSize: kvValueFontSize,
+                  verticalPadding: kvVerticalPad,
                 ),
-                _buktiKvRow('Lokasi Pesta', trx.lokasiLengkap),
-                _dashedDivider(),
-                _buktiKvRow('Wajib Pajak', trx.namaWajibPajakTampil),
+                _buktiKvRow(
+                  'Lokasi Pesta',
+                  trx.lokasiLengkap,
+                  labelWidth: kvLabelWidth,
+                  fontSize: kvFontSize,
+                  valueFontSize: kvValueFontSize,
+                  verticalPadding: kvVerticalPad,
+                ),
+                _dashedDivider(compact: isRoll),
+                _buktiKvRow(
+                  'Wajib Pajak',
+                  trx.namaWajibPajakTampil,
+                  labelWidth: kvLabelWidth,
+                  fontSize: kvFontSize,
+                  valueFontSize: kvValueFontSize,
+                  verticalPadding: kvVerticalPad,
+                ),
                 if (trx.wajibPajakAlamat?.trim().isNotEmpty == true)
                   _buktiKvRow(
                     'Alamat Wajib Pajak',
                     trx.wajibPajakAlamat!.trim(),
+                    labelWidth: kvLabelWidth,
+                    fontSize: kvFontSize,
+                    valueFontSize: kvValueFontSize,
+                    verticalPadding: kvVerticalPad,
                   ),
                 if (trx.wajibPajakHp?.trim().isNotEmpty == true)
-                  _buktiKvRow('No. HP / WA', trx.wajibPajakHp!.trim()),
-                _buktiKvRow('Yang Dituju', trx.yangDitujuTampil),
-                _buktiKvRow('Jenis Tangkean Sura\'', trx.jenisTangkeanLabel),
-                _buktiKvRow('Untuk Keperluan', keperluan),
+                  _buktiKvRow(
+                    'No. HP / WA',
+                    trx.wajibPajakHp!.trim(),
+                    labelWidth: kvLabelWidth,
+                    fontSize: kvFontSize,
+                    valueFontSize: kvValueFontSize,
+                    verticalPadding: kvVerticalPad,
+                  ),
+                _buktiKvRow(
+                  'Yang Dituju',
+                  trx.yangDitujuTampil,
+                  labelWidth: kvLabelWidth,
+                  fontSize: kvFontSize,
+                  valueFontSize: kvValueFontSize,
+                  verticalPadding: kvVerticalPad,
+                ),
+                _buktiKvRow(
+                  'Jenis Tangkean Sura\'',
+                  trx.jenisTangkeanLabel,
+                  labelWidth: kvLabelWidth,
+                  fontSize: kvFontSize,
+                  valueFontSize: kvValueFontSize,
+                  verticalPadding: kvVerticalPad,
+                ),
+                _buktiKvRow(
+                  'Untuk Keperluan',
+                  keperluan,
+                  labelWidth: kvLabelWidth,
+                  fontSize: kvFontSize,
+                  valueFontSize: kvValueFontSize,
+                  verticalPadding: kvVerticalPad,
+                ),
                 if (trx.untukKeperluan?.trim().isNotEmpty == true &&
                     trx.keterangan?.trim().isNotEmpty == true)
-                  _buktiKvRow('Keterangan', trx.keterangan!.trim()),
-                _buktiKvRow('Pemungut Pajak', pemungut),
-                _dashedDivider(),
+                  _buktiKvRow(
+                    'Keterangan',
+                    trx.keterangan!.trim(),
+                    labelWidth: kvLabelWidth,
+                    fontSize: kvFontSize,
+                    valueFontSize: kvValueFontSize,
+                    verticalPadding: kvVerticalPad,
+                  ),
+                _buktiKvRow(
+                  'Pemungut Pajak',
+                  pemungut,
+                  labelWidth: kvLabelWidth,
+                  fontSize: kvFontSize,
+                  valueFontSize: kvValueFontSize,
+                  verticalPadding: kvVerticalPad,
+                ),
+                _dashedDivider(compact: isRoll),
                 _buktiKvRow(
                   'Nilai Pajak',
                   formatRupiahLengkap(trx.nominal),
                   boldValue: true,
+                  labelWidth: kvLabelWidth,
+                  fontSize: kvFontSize,
+                  valueFontSize: kvValueFontSize,
+                  verticalPadding: kvVerticalPad,
                 ),
                 if (trx.biayaAdmin > 0)
                   _buktiKvRow(
-                    'Biaya Administrasi dan Layanan System',
+                    'Biaya Admin & Layanan',
                     formatRupiahLengkap(trx.biayaAdmin),
+                    labelWidth: kvLabelWidth,
+                    fontSize: kvFontSize,
+                    valueFontSize: kvValueFontSize,
+                    verticalPadding: kvVerticalPad,
                   ),
-                pw.SizedBox(height: 6),
+                pw.SizedBox(height: isRoll ? 4 : 6),
                 pw.Container(
-                  padding: const pw.EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
+                  padding: pw.EdgeInsets.symmetric(
+                    horizontal: is58 ? 6 : (isRoll ? 8 : 12),
+                    vertical: is58 ? 5 : (isRoll ? 6 : 9),
                   ),
                   decoration: pw.BoxDecoration(
                     color: _royalBlueDeep,
-                    borderRadius: pw.BorderRadius.circular(5),
+                    borderRadius: pw.BorderRadius.circular(isRoll ? 4 : 5),
                   ),
                   child: pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
@@ -279,7 +382,7 @@ class LaporanExportService {
                       pw.Text(
                         'TOTAL PEMBAYARAN',
                         style: pw.TextStyle(
-                          fontSize: 10,
+                          fontSize: is58 ? 6.8 : (isRoll ? 8 : 10),
                           fontWeight: pw.FontWeight.bold,
                           color: PdfColors.white,
                         ),
@@ -287,7 +390,7 @@ class LaporanExportService {
                       pw.Text(
                         formatRupiahLengkap(trx.totalBayarEffective),
                         style: pw.TextStyle(
-                          fontSize: 12,
+                          fontSize: is58 ? 7.8 : (isRoll ? 9.5 : 12),
                           fontWeight: pw.FontWeight.bold,
                           color: _gold,
                         ),
@@ -298,49 +401,52 @@ class LaporanExportService {
               ],
             ),
           ),
-          pw.SizedBox(height: 14),
+          pw.SizedBox(height: isRoll ? 8 : 14),
+          // TTD Petugas Pemungut Pajak di kanan atas (langsung di bawah kotak total pembayaran)
           pw.Row(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            mainAxisAlignment: pw.MainAxisAlignment.end,
             children: [
-              pw.Expanded(
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Text(
-                      'Petugas Pemungut Pajak,',
-                      style: const pw.TextStyle(
-                        fontSize: 8.5,
-                        color: _textMuted,
-                      ),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.center,
+                children: [
+                  pw.Text(
+                    'Petugas Pemungut Pajak,',
+                    style: pw.TextStyle(
+                      fontSize: is58 ? 6.5 : (isRoll ? 7.5 : 8.5),
+                      color: _textMuted,
                     ),
-                    pw.SizedBox(height: 4),
-                    if (pemungut != '-')
-                      _ttdPetugasGraphic()
-                    else
-                      pw.SizedBox(height: 28),
-                    pw.SizedBox(height: 2),
-                    pw.Text(
-                      pemungut == '-'
-                          ? '(...........................)'
-                          : pemungut,
-                      style: pw.TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: pw.FontWeight.bold,
-                        color: _textDark,
-                        decoration: pemungut == '-'
-                            ? pw.TextDecoration.none
-                            : pw.TextDecoration.underline,
-                      ),
+                  ),
+                  pw.SizedBox(height: isRoll ? 3 : 4),
+                  if (pemungut != '-')
+                    _ttdPetugasGraphic(width: ttdWidth, height: ttdHeight)
+                  else
+                    pw.SizedBox(height: ttdHeight),
+                  pw.SizedBox(height: 2),
+                  pw.Text(
+                    pemungut == '-' ? '(...........................)' : pemungut,
+                    style: pw.TextStyle(
+                      fontSize: is58 ? 7.2 : (isRoll ? 8.2 : 9.5),
+                      fontWeight: pw.FontWeight.bold,
+                      color: _textDark,
+                      decoration: pemungut == '-'
+                          ? pw.TextDecoration.none
+                          : pw.TextDecoration.underline,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              pw.SizedBox(width: 14),
+            ],
+          ),
+          pw.SizedBox(height: isRoll ? 10 : 16),
+          // QR Code verifikasi di pojok kiri bawah, sejajar dengan info aduan & penutup
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.end,
+            children: [
               pw.Container(
-                padding: const pw.EdgeInsets.all(8),
+                padding: pw.EdgeInsets.all(is58 ? 4 : (isRoll ? 5 : 8)),
                 decoration: pw.BoxDecoration(
                   color: PdfColors.white,
-                  borderRadius: pw.BorderRadius.circular(6),
+                  borderRadius: pw.BorderRadius.circular(isRoll ? 4 : 6),
                   border: pw.Border.all(color: _borderColor, width: 0.8),
                 ),
                 child: pw.Column(
@@ -348,22 +454,72 @@ class LaporanExportService {
                     pw.BarcodeWidget(
                       barcode: pw.Barcode.qrCode(),
                       data: qrValue,
-                      width: 78,
-                      height: 78,
+                      width: qrSize,
+                      height: qrSize,
                     ),
-                    pw.SizedBox(height: 4),
+                    pw.SizedBox(height: isRoll ? 2 : 4),
                     pw.Text(
                       trx.kodeStruk.isEmpty ? '-' : trx.kodeStruk,
+                      textAlign: pw.TextAlign.center,
                       style: pw.TextStyle(
-                        fontSize: 6.5,
+                        fontSize: is58 ? 4.8 : (isRoll ? 5.5 : 6.5),
                         fontWeight: pw.FontWeight.bold,
                         color: _royalBlueDeep,
                       ),
                     ),
                     pw.Text(
                       'Pindai untuk verifikasi',
-                      style: const pw.TextStyle(
-                        fontSize: 6.5,
+                      textAlign: pw.TextAlign.center,
+                      style: pw.TextStyle(
+                        fontSize: is58 ? 4.8 : (isRoll ? 5.5 : 6.5),
+                        color: _textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              pw.SizedBox(width: is58 ? 6 : (isRoll ? 8 : 14)),
+              pw.Expanded(
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.center,
+                  children: [
+                    pw.Container(
+                      padding: pw.EdgeInsets.symmetric(
+                        horizontal: is58 ? 6 : (isRoll ? 8 : 14),
+                        vertical: is58 ? 4 : (isRoll ? 5 : 6),
+                      ),
+                      decoration: pw.BoxDecoration(
+                        color: _skyTint,
+                        borderRadius: pw.BorderRadius.circular(isRoll ? 6 : 10),
+                        border: pw.Border.all(color: _royalBlue, width: 0.8),
+                      ),
+                      child: pw.Text(
+                        'Layanan Pengaduan / WhatsApp: $waAduan',
+                        textAlign: pw.TextAlign.center,
+                        style: pw.TextStyle(
+                          fontSize: is58 ? 5.5 : (isRoll ? 6.5 : 8.5),
+                          fontWeight: pw.FontWeight.bold,
+                          color: _royalBlueDeep,
+                        ),
+                      ),
+                    ),
+                    pw.SizedBox(height: isRoll ? 5 : 8),
+                    pw.Text(
+                      AppBranding.thankYouMessage,
+                      textAlign: pw.TextAlign.center,
+                      style: pw.TextStyle(
+                        fontSize: is58 ? 5.5 : (isRoll ? 6.5 : 8.5),
+                        fontWeight: pw.FontWeight.bold,
+                        color: _royalBlueDeep,
+                      ),
+                    ),
+                    pw.SizedBox(height: isRoll ? 2 : 3),
+                    pw.Text(
+                      AppBranding.footerMotto,
+                      textAlign: pw.TextAlign.center,
+                      style: pw.TextStyle(
+                        fontSize: is58 ? 5.0 : (isRoll ? 6.0 : 7.5),
+                        fontStyle: pw.FontStyle.italic,
                         color: _textMuted,
                       ),
                     ),
@@ -372,56 +528,33 @@ class LaporanExportService {
               ),
             ],
           ),
-          pw.SizedBox(height: 16),
-          pw.Center(
-            child: pw.Container(
-              padding: const pw.EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 6,
-              ),
-              decoration: pw.BoxDecoration(
-                color: _skyTint,
-                borderRadius: pw.BorderRadius.circular(10),
-                border: pw.Border.all(color: _royalBlue, width: 0.8),
-              ),
-              child: pw.Text(
-                'Layanan Pengaduan / WhatsApp: $waAduan',
-                textAlign: pw.TextAlign.center,
-                style: pw.TextStyle(
-                  fontSize: 8.5,
-                  fontWeight: pw.FontWeight.bold,
-                  color: _royalBlueDeep,
-                ),
-              ),
-            ),
+        ];
+
+    if (isRoll) {
+      doc.addPage(
+        pw.Page(
+          pageFormat: pageFormat,
+          margin: pageMargin,
+          build: (context) => pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            children: [
+              ...buildContent(context),
+              pw.SizedBox(height: 8),
+              _compactFooter(context),
+            ],
           ),
-          pw.SizedBox(height: 10),
-          pw.Center(
-            child: pw.Text(
-              AppBranding.thankYouMessage,
-              textAlign: pw.TextAlign.center,
-              style: pw.TextStyle(
-                fontSize: 8.5,
-                fontWeight: pw.FontWeight.bold,
-                color: _royalBlueDeep,
-              ),
-            ),
-          ),
-          pw.SizedBox(height: 3),
-          pw.Center(
-            child: pw.Text(
-              AppBranding.footerMotto,
-              textAlign: pw.TextAlign.center,
-              style: pw.TextStyle(
-                fontSize: 7.5,
-                fontStyle: pw.FontStyle.italic,
-                color: _textMuted,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+        ),
+      );
+    } else {
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: pageFormat,
+          margin: pageMargin,
+          footer: _footer,
+          build: buildContent,
+        ),
+      );
+    }
     return doc.save();
   }
 
@@ -1263,35 +1396,53 @@ class LaporanExportService {
     );
   }
 
+  static pw.Widget _compactFooter(pw.Context context) {
+    final dicetakPada = formatTanggalJam(DateTime.now());
+    return pw.Center(
+      child: pw.Text(
+        '${AppBranding.appName} | $dicetakPada',
+        textAlign: pw.TextAlign.center,
+        style: const pw.TextStyle(fontSize: 5.5, color: _textMuted),
+      ),
+    );
+  }
+
   static pw.Widget _kopHeader({
     pw.ImageProvider? emblem,
     String? namaDinas,
     String? status,
+    bool compact = false,
+    bool ultraCompact = false,
   }) {
     final dinasLabel = (namaDinas?.trim().isNotEmpty == true)
         ? namaDinas!.trim()
         : AppBranding.defaultDinasName;
+    final emblemSize = ultraCompact ? 26.0 : (compact ? 32.0 : 42.0);
+    final gap = ultraCompact ? 6.0 : (compact ? 8.0 : 10.0);
+    final pemkabFontSize = ultraCompact ? 7.8 : (compact ? 8.8 : 11.0);
+    final dinasFontSize = ultraCompact ? 6.8 : (compact ? 7.8 : 9.5);
+    final appFontSize = ultraCompact ? 6.2 : (compact ? 7.0 : 8.5);
 
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
         pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.center,
           crossAxisAlignment: pw.CrossAxisAlignment.center,
           children: [
             if (emblem != null) ...[
-              pw.Image(emblem, width: 42, height: 42),
-              pw.SizedBox(width: 10),
+              pw.Image(emblem, width: emblemSize, height: emblemSize),
+              pw.SizedBox(width: gap),
             ],
-            pw.Expanded(
+            pw.Flexible(
               child: pw.Column(
-                crossAxisAlignment: emblem != null
-                    ? pw.CrossAxisAlignment.start
-                    : pw.CrossAxisAlignment.center,
+                crossAxisAlignment: pw.CrossAxisAlignment.center,
                 children: [
                   pw.Text(
                     AppBranding.pemkabCaps,
+                    textAlign: pw.TextAlign.center,
                     style: pw.TextStyle(
-                      fontSize: 11,
+                      fontSize: pemkabFontSize,
                       fontWeight: pw.FontWeight.bold,
                       color: _royalBlueDeep,
                     ),
@@ -1299,8 +1450,9 @@ class LaporanExportService {
                   pw.SizedBox(height: 1),
                   pw.Text(
                     dinasLabel.toUpperCase(),
+                    textAlign: pw.TextAlign.center,
                     style: pw.TextStyle(
-                      fontSize: 9.5,
+                      fontSize: dinasFontSize,
                       fontWeight: pw.FontWeight.bold,
                       color: _royalBlue,
                     ),
@@ -1308,8 +1460,9 @@ class LaporanExportService {
                   pw.SizedBox(height: 1),
                   pw.Text(
                     AppBranding.appName,
+                    textAlign: pw.TextAlign.center,
                     style: pw.TextStyle(
-                      fontSize: 8.5,
+                      fontSize: appFontSize,
                       fontStyle: pw.FontStyle.italic,
                       color: _textMuted,
                     ),
@@ -1317,15 +1470,15 @@ class LaporanExportService {
                 ],
               ),
             ),
-            if (status != null && status.isNotEmpty) ...[
-              pw.SizedBox(width: 8),
-              _statusBadge(status),
-            ],
           ],
         ),
-        pw.SizedBox(height: 6),
-        pw.Container(height: 2.5, color: _royalBlue),
-        pw.Container(height: 1.2, color: _gold),
+        if (status != null && status.isNotEmpty) ...[
+          pw.SizedBox(height: compact ? 4 : 6),
+          pw.Center(child: _statusBadge(status, compact: compact)),
+        ],
+        pw.SizedBox(height: compact ? 4 : 6),
+        pw.Container(height: compact ? 1.8 : 2.5, color: _royalBlue),
+        pw.Container(height: compact ? 0.9 : 1.2, color: _gold),
       ],
     );
   }
@@ -1360,7 +1513,7 @@ class LaporanExportService {
     );
   }
 
-  static pw.Widget _statusBadge(String status) {
+  static pw.Widget _statusBadge(String status, {bool compact = false}) {
     final normalized = status.toUpperCase();
     final PdfColor bg;
     final PdfColor fg;
@@ -1375,7 +1528,10 @@ class LaporanExportService {
       fg = const PdfColor.fromInt(0xFF92400E);
     }
     return pw.Container(
-      padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: pw.EdgeInsets.symmetric(
+        horizontal: compact ? 8 : 10,
+        vertical: compact ? 2.5 : 4,
+      ),
       decoration: pw.BoxDecoration(
         color: bg,
         borderRadius: pw.BorderRadius.circular(12),
@@ -1384,7 +1540,7 @@ class LaporanExportService {
       child: pw.Text(
         _statusLabel(normalized).toUpperCase(),
         style: pw.TextStyle(
-          fontSize: 8.5,
+          fontSize: compact ? 6.8 : 8.5,
           fontWeight: pw.FontWeight.bold,
           color: fg,
         ),
@@ -1397,28 +1553,32 @@ class LaporanExportService {
     String value, {
     bool boldValue = false,
     PdfColor valueColor = _textDark,
+    double labelWidth = 170,
+    double fontSize = 9,
+    double valueFontSize = 9.5,
+    double verticalPadding = 3.5,
   }) {
     return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(vertical: 3.5),
+      padding: pw.EdgeInsets.symmetric(vertical: verticalPadding),
       child: pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           pw.SizedBox(
-            width: 170,
+            width: labelWidth,
             child: pw.Text(
               label,
-              style: const pw.TextStyle(fontSize: 9, color: _textMuted),
+              style: pw.TextStyle(fontSize: fontSize, color: _textMuted),
             ),
           ),
           pw.Text(
             ':  ',
-            style: const pw.TextStyle(fontSize: 9, color: _textMuted),
+            style: pw.TextStyle(fontSize: fontSize, color: _textMuted),
           ),
           pw.Expanded(
             child: pw.Text(
               value.isEmpty ? '-' : value,
               style: pw.TextStyle(
-                fontSize: 9.5,
+                fontSize: valueFontSize,
                 fontWeight: boldValue
                     ? pw.FontWeight.bold
                     : pw.FontWeight.normal,
@@ -1431,9 +1591,9 @@ class LaporanExportService {
     );
   }
 
-  static pw.Widget _dashedDivider() {
+  static pw.Widget _dashedDivider({bool compact = false}) {
     return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(vertical: 8),
+      padding: pw.EdgeInsets.symmetric(vertical: compact ? 4 : 8),
       child: pw.LayoutBuilder(
         builder: (context, constraints) {
           final rawWidth = constraints?.maxWidth;
@@ -1833,22 +1993,24 @@ class LaporanExportService {
     );
   }
 
-  static pw.Widget _ttdPetugasGraphic() {
+  static pw.Widget _ttdPetugasGraphic({double width = 96, double height = 30}) {
+    final sx = width / 96.0;
+    final sy = height / 30.0;
     return pw.CustomPaint(
-      size: const PdfPoint(96, 30),
+      size: PdfPoint(width, height),
       painter: (canvas, size) {
         canvas
           ..setStrokeColor(_royalBlueDeep)
-          ..setLineWidth(1.3)
-          ..moveTo(6, 10)
-          ..curveTo(18, 28, 34, 26, 26, 12)
-          ..curveTo(20, 4, 38, 8, 48, 20)
-          ..curveTo(56, 26, 62, 10, 74, 18)
-          ..curveTo(82, 22, 88, 12, 92, 16)
+          ..setLineWidth(1.3 * sx)
+          ..moveTo(6 * sx, 10 * sy)
+          ..curveTo(18 * sx, 28 * sy, 34 * sx, 26 * sy, 26 * sx, 12 * sy)
+          ..curveTo(20 * sx, 4 * sy, 38 * sx, 8 * sy, 48 * sx, 20 * sy)
+          ..curveTo(56 * sx, 26 * sy, 62 * sx, 10 * sy, 74 * sx, 18 * sy)
+          ..curveTo(82 * sx, 22 * sy, 88 * sx, 12 * sy, 92 * sx, 16 * sy)
           ..strokePath()
-          ..setLineWidth(0.9)
-          ..moveTo(14, 7)
-          ..curveTo(42, 11, 68, 9, 88, 6)
+          ..setLineWidth(0.9 * sx)
+          ..moveTo(14 * sx, 7 * sy)
+          ..curveTo(42 * sx, 11 * sy, 68 * sx, 9 * sy, 88 * sx, 6 * sy)
           ..strokePath();
       },
     );

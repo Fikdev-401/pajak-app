@@ -1,6 +1,17 @@
 const prisma = require('../db');
 
-const ALL_DATA_ROLES = new Set(['ADMIN', 'SUPER_ADMIN', 'PEMUNGUT', 'PIMPINAN']);
+const ALL_DATA_ROLES = new Set([
+    'ADMIN',
+    'SUPER_ADMIN',
+    'PEMUNGUT',
+    'PIMPINAN',
+    'ADMIN_BAPENDA',
+    'PIMPINAN_BAPENDA',
+    'BKAD',
+    'SEKDA',
+    'BUPATI',
+    'WAKIL_BUPATI',
+]);
 
 // USER adalah warga/pemilik pesta. Kepemilikan pesta ditentukan oleh
 // pesta.pemilikUserId, bukan oleh role terpisah.

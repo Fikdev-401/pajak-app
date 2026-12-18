@@ -711,6 +711,263 @@ function bangunRekapPenyetor({
     };
 }
 
+/**
+ * Membangun rekap penerimaan per kelurahan/lembang (transaksi LUNAS) pada periode bulan/tahun.
+ */
+function bangunRekapKelurahan({
+    transaksiList,
+    bulan,
+    tahun,
+    kecamatan,
+    kelurahan,
+    dari,
+    sampai,
+    tzOffsetMinutes = 0,
+} = {}) {
+    const offset = offsetMenit(tzOffsetMinutes);
+    const dariDate = parseBatasTanggal(dari, offset, false);
+    const sampaiDate = parseBatasTanggal(sampai, offset, true);
+    const daftarTransaksi = Array.isArray(transaksiList) ? transaksiList : [];
+
+    const pestaDariTx = daftarTransaksi.map((tx) => tx && tx.pesta).filter(Boolean);
+    const { map: kecamatanMap } = bangunPetaKecamatan(pestaDariTx);
+    const selectedKecamatan = pilihKecamatan(kecamatan, kecamatanMap);
+    const filterKecKey = selectedKecamatan ? kunciKecamatan(selectedKecamatan) : '';
+
+    const kelurahanMap = new Map();
+    for (const tx of daftarTransaksi) {
+        if (!tx || (tx.status && tx.status !== 'LUNAS')) continue;
+        if (!dalamRentangBayar(tx, dariDate, sampaiDate)) continue;
+        if (filterKecKey && kunciKecamatan(tx.pesta && tx.pesta.kecamatan) !== filterKecKey) continue;
+        const nama = teksTerisi(tx.pesta && tx.pesta.lembang);
+        if (!nama) continue;
+        const kunci = nama.toLowerCase();
+        if (!kelurahanMap.has(kunci)) kelurahanMap.set(kunci, nama);
+    }
+    const availableKelurahan = [...kelurahanMap.values()].sort((a, b) => a.localeCompare(b, 'id'));
+    const selectedKelurahan = pilihKecamatan(kelurahan, kelurahanMap);
+    const filterKelKey = selectedKelurahan ? kunciKecamatan(selectedKelurahan) : '';
+
+    const tersaring = [];
+    for (const tx of daftarTransaksi) {
+        if (!tx) continue;
+        if (tx.status && tx.status !== 'LUNAS') continue;
+        if (!dalamRentangBayar(tx, dariDate, sampaiDate)) continue;
+        if (filterKecKey && kunciKecamatan(tx.pesta && tx.pesta.kecamatan) !== filterKecKey) continue;
+        if (filterKelKey && kunciKecamatan(tx.pesta && tx.pesta.lembang) !== filterKelKey) continue;
+        tersaring.push(tx);
+    }
+
+    tersaring.sort((a, b) => bandingUrutTanggal(tanggalBayar(a), a.id, tanggalBayar(b), b.id));
+
+    let rambuTukaCount = 0;
+    let rambuSoloCount = 0;
+    let kerbauCount = 0;
+    let kerbauTotal = 0;
+    let babiCount = 0;
+    let babiTotal = 0;
+    let totalPenerimaan = 0;
+
+    const items = tersaring.map((tx, idx) => {
+        const jenisUpper = teksTerisi(tx.jenisHewan).toUpperCase();
+        const nilaiPajak = Number(tx.nominal) || 0;
+        const katKode = kategoriDari(tx.pesta && tx.pesta.kategori);
+        const fallbackKeterangan =
+            katKode === 'RAMBU_SOLO'
+                ? "Rambu Solo'"
+                : katKode === 'RAMBU_TUKA'
+                  ? 'Rambu Tuka'
+                  : 'Adat';
+
+        if (katKode === 'RAMBU_TUKA') rambuTukaCount += 1;
+        else if (katKode === 'RAMBU_SOLO') rambuSoloCount += 1;
+
+        if (jenisUpper === 'KERBAU') {
+            kerbauCount += 1;
+            kerbauTotal += nilaiPajak;
+        } else if (jenisUpper === 'BABI') {
+            babiCount += 1;
+            babiTotal += nilaiPajak;
+        }
+        totalPenerimaan += nilaiPajak;
+
+        return {
+            no: idx + 1,
+            tanggal: tanggalBayar(tx),
+            namaPesta: teksTerisi(tx.pesta && tx.pesta.namaPesta) || '-',
+            namaWajibPajak:
+                teksTerisi(tx.wajibPajakNama) ||
+                teksTerisi(tx.pesta && tx.pesta.namaPemilik) ||
+                '-',
+            jenisHewan: labelJenisTangkeanSura(tx.jenisHewan),
+            nilaiPajak,
+            yangDituju:
+                teksTerisi(tx.yangDituju) ||
+                teksTerisi(tx.pesta && tx.pesta.ditujukanUntuk) ||
+                '-',
+            keterangan: teksTerisi(tx.keterangan) || fallbackKeterangan,
+            kelurahan: teksTerisi(tx.pesta && tx.pesta.lembang) || '-',
+            kecamatan: teksTerisi(tx.pesta && tx.pesta.kecamatan) || '-',
+        };
+    });
+
+    return {
+        periode: { bulan, tahun },
+        filter: {
+            kecamatan: selectedKecamatan,
+            kelurahan: selectedKelurahan,
+        },
+        availableKelurahan,
+        ringkasan: {
+            jumlahPenyetor: items.length,
+            rambuTukaCount,
+            rambuSoloCount,
+            kerbauCount,
+            kerbauTotal,
+            babiCount,
+            babiTotal,
+            totalPenerimaan,
+        },
+        items,
+    };
+}
+
+/**
+ * Membangun rekap transaksi LUNAS per pesta.
+ */
+function bangunRekapPesta({
+    pestaList,
+    transaksiList,
+    kecamatan,
+    q,
+    dari,
+    sampai,
+    tzOffsetMinutes = 0,
+} = {}) {
+    const offset = offsetMenit(tzOffsetMinutes);
+    const dariDate = parseBatasTanggal(dari, offset, false);
+    const sampaiDate = parseBatasTanggal(sampai, offset, true);
+    const hasPeriodeFilter = Boolean(dariDate || sampaiDate);
+    const daftarPesta = Array.isArray(pestaList) ? pestaList : [];
+    const daftarTransaksi = Array.isArray(transaksiList) ? transaksiList : [];
+
+    const filterKecKey = kunciKecamatan(kecamatan);
+    const qLower = teksTerisi(q).toLowerCase();
+
+    const matchesPestaFilter = (p) => {
+        if (!p) return false;
+        if (filterKecKey && kunciKecamatan(p.kecamatan) !== filterKecKey) return false;
+        if (qLower) {
+            const haystacks = [
+                p.namaPesta,
+                p.namaPemilik,
+                p.alamatPesta,
+                p.alamat,
+                p.lembang,
+                p.kecamatan,
+                p.noSuratIzin,
+            ];
+            if (!haystacks.some((val) => teksTerisi(val).toLowerCase().includes(qLower))) {
+                return false;
+            }
+        }
+        return true;
+    };
+
+    const grupPesta = new Map();
+    const ensureEntry = (p) => {
+        if (!p || p.id == null) return null;
+        if (!grupPesta.has(p.id)) {
+            grupPesta.set(p.id, {
+                id: p.id,
+                namaPesta: teksTerisi(p.namaPesta) || '-',
+                kategori: kategoriDari(p.kategori) || TANPA_KATEGORI,
+                tanggalAcara: p.tanggalAcara || null,
+                tanggalSelesai: p.tanggalSelesai || null,
+                namaPemilik: teksTerisi(p.namaPemilik) || '-',
+                alamatPesta: teksTerisi(p.alamatPesta) || teksTerisi(p.alamat) || '-',
+                lembang: teksTerisi(p.lembang) || '-',
+                kecamatan: teksTerisi(p.kecamatan) || '-',
+                jumlahTransaksi: 0,
+                kerbauCount: 0,
+                babiCount: 0,
+                totalNominal: 0,
+                totalBiayaAdmin: 0,
+                totalPenerimaan: 0,
+            });
+        }
+        return grupPesta.get(p.id);
+    };
+
+    if (!hasPeriodeFilter) {
+        for (const p of daftarPesta) {
+            if (matchesPestaFilter(p)) ensureEntry(p);
+        }
+    }
+
+    const pestaById = new Map();
+    for (const p of daftarPesta) {
+        if (p && p.id != null) pestaById.set(p.id, p);
+    }
+
+    for (const tx of daftarTransaksi) {
+        if (!tx) continue;
+        if (tx.status && tx.status !== 'LUNAS') continue;
+        if (!dalamRentangBayar(tx, dariDate, sampaiDate)) continue;
+
+        const pestaId = tx.pestaId ?? (tx.pesta && tx.pesta.id);
+        const pesta = (pestaId != null ? pestaById.get(pestaId) : null) || tx.pesta || null;
+        if (!matchesPestaFilter(pesta)) continue;
+
+        const entry = ensureEntry(pesta);
+        if (!entry) continue;
+
+        const jenisUpper = teksTerisi(tx.jenisHewan).toUpperCase();
+        const nominal = Number(tx.nominal) || 0;
+        const biayaAdmin =
+            tx.biayaAdmin !== undefined && tx.biayaAdmin !== null ? Number(tx.biayaAdmin) || 0 : 0;
+        const totalBayar =
+            tx.totalBayar !== undefined && tx.totalBayar !== null
+                ? Number(tx.totalBayar) || 0
+                : nominal + biayaAdmin;
+
+        entry.jumlahTransaksi += 1;
+        if (jenisUpper === 'KERBAU') entry.kerbauCount += 1;
+        else if (jenisUpper === 'BABI') entry.babiCount += 1;
+        entry.totalNominal += nominal;
+        entry.totalBiayaAdmin += biayaAdmin;
+        entry.totalPenerimaan += totalBayar;
+    }
+
+    const items = [...grupPesta.values()].sort((a, b) =>
+        bandingUrutTanggal(b.tanggalAcara, b.id, a.tanggalAcara, a.id),
+    );
+
+    const ringkasan = {
+        totalPesta: items.length,
+        totalTransaksi: 0,
+        kerbauCount: 0,
+        babiCount: 0,
+        totalNominal: 0,
+        totalBiayaAdmin: 0,
+        totalPenerimaan: 0,
+    };
+
+    for (const item of items) {
+        ringkasan.totalTransaksi += item.jumlahTransaksi;
+        ringkasan.kerbauCount += item.kerbauCount;
+        ringkasan.babiCount += item.babiCount;
+        ringkasan.totalNominal += item.totalNominal;
+        ringkasan.totalBiayaAdmin += item.totalBiayaAdmin;
+        ringkasan.totalPenerimaan += item.totalPenerimaan;
+    }
+
+    return {
+        ringkasan,
+        items,
+    };
+}
+
 module.exports = {
     KATEGORI_PESTA,
     TANPA_KATEGORI,
@@ -734,4 +991,6 @@ module.exports = {
     bangunRekapAcara,
     bangunRekapKecamatan,
     bangunRekapPenyetor,
+    bangunRekapKelurahan,
+    bangunRekapPesta,
 };

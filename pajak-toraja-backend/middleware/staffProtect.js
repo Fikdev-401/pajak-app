@@ -1,8 +1,16 @@
 const STAFF_ROLES = new Set(['ADMIN', 'SUPER_ADMIN', 'PEMUNGUT']);
-const REPORT_ROLES = new Set([...STAFF_ROLES, 'PIMPINAN', 'OPD']);
+const WEB_REPORT_ROLES = new Set([
+    'ADMIN_BAPENDA',
+    'PIMPINAN_BAPENDA',
+    'BKAD',
+    'SEKDA',
+    'BUPATI',
+    'WAKIL_BUPATI',
+]);
+const REPORT_ROLES = new Set([...STAFF_ROLES, 'PIMPINAN', 'OPD', ...WEB_REPORT_ROLES]);
 // USER (warga/pemilik pesta) tetap boleh mencatat Petua'; yang dilarang
-// menulis adalah role pengawasan seperti Pimpinan dan OPD.
-const READ_ONLY_ROLES = new Set(['PIMPINAN', 'OPD']);
+// menulis adalah role pengawasan seperti Pimpinan, OPD, dan 6 role web read-only.
+const READ_ONLY_ROLES = new Set(['PIMPINAN', 'OPD', ...WEB_REPORT_ROLES]);
 
 const staffProtect = (req, res, next) => {
     if (req.user && STAFF_ROLES.has(String(req.user.role).toUpperCase())) {
@@ -38,12 +46,16 @@ const adminOnly = (req, res, next) => {
     return res.status(403).json({ message: 'Akses ditolak. Hanya admin yang diizinkan.' });
 };
 
+const webReportProtect = reportProtect;
+
 module.exports = {
     staffProtect,
     adminOnly,
     reportProtect,
+    webReportProtect,
     writeProtect,
     STAFF_ROLES,
+    WEB_REPORT_ROLES,
     REPORT_ROLES,
     READ_ONLY_ROLES,
 };

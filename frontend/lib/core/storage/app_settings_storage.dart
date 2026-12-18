@@ -23,7 +23,7 @@ class AppSettingsStorage extends ChangeNotifier {
   bool _tampilkanBiayaAdmin = true;
   String _namaDinas = AppBranding.defaultDinasName;
   String _nomorWaAduan = AppBranding.defaultWaAduan;
-  String _ukuranKertas = 'A4';
+  String _ukuranKertas = '80mm';
 
   int get biayaAdmin => _biayaAdmin;
   bool get tampilkanBiayaAdmin => _tampilkanBiayaAdmin;
@@ -105,7 +105,7 @@ class AppSettingsStorage extends ChangeNotifier {
     _tampilkanBiayaAdmin = true;
     _namaDinas = AppBranding.defaultDinasName;
     _nomorWaAduan = AppBranding.defaultWaAduan;
-    _ukuranKertas = 'A4';
+    _ukuranKertas = '80mm';
 
     await _prefs?.remove(_biayaAdminKey);
     await _prefs?.remove(_tampilkanBiayaAdminKey);
@@ -117,7 +117,7 @@ class AppSettingsStorage extends ChangeNotifier {
 
   static String _normalizeUkuranKertas(String? value) {
     final trimmed = value?.trim();
-    if (trimmed == null || trimmed.isEmpty) return 'A4';
+    if (trimmed == null || trimmed.isEmpty) return '80mm';
     switch (trimmed.toUpperCase()) {
       case '58MM':
         return '58mm';
@@ -126,7 +126,7 @@ class AppSettingsStorage extends ChangeNotifier {
       case 'A4':
         return 'A4';
       default:
-        return 'A4';
+        return '80mm';
     }
   }
 }

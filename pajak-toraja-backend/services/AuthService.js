@@ -85,6 +85,7 @@ static register = async (name, email, password) => {
         name: name,
         email: email,
         passwordHash: hashedPassword,
+        role: "USER",
         isVerified: true, 
         verificationToken: null,
       },
